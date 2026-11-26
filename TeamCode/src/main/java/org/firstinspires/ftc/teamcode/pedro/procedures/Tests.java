@@ -142,14 +142,22 @@ class TestsHold extends TuningOpMode<Boolean> {
     public Boolean runTuningOpMode() throws InterruptedException {
         Follower follower = followerFunction.apply(hardwareMap);
         follower.setPose(Pose.zero());
+
         Thread.sleep(1000);
         waitForStart();
+
         follower.setPose(Pose.zero());
         follower.update();
         follower.hold(Pose.zero());
+
         while (opModeIsActive()) {
             follower.update();
+
+            telemetry.addData("Pose", follower.pose());
+            telemetry.update();
+
         }
+
         return true;
     }
 }
