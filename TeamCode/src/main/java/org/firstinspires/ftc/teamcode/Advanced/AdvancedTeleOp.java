@@ -56,6 +56,8 @@ public class AdvancedTeleOp extends LinearOpMode {
     private boolean previousA;
     private boolean previousB;
     private boolean previousX;
+    private boolean previousY;
+    private boolean manualTurretActive;
     private boolean previousRightBumper;
 
     private long flywheelReadySinceNs;
@@ -82,7 +84,7 @@ public class AdvancedTeleOp extends LinearOpMode {
         telemetry.addLine("ADVANCED C270 TELEOP");
         telemetry.addLine("Home turret: hold D-pad LEFT or RIGHT during INIT.");
         telemetry.addLine("Both magnet sensors HIGH = turret center.");
-        telemetry.addLine("A: Auto Aim | B: Flywheel | X: Toggle alliance");
+        telemetry.addLine("A: Auto Aim | B: Flywheel | X: Alliance | Y: Zero heading");
         telemetry.addLine("LT: Intake toggle | LB: Reverse | RT: Feed");
         telemetry.addLine("D-pad UP/DOWN: Flower | D-pad LEFT/RIGHT: Manual turret");
         telemetry.update();
@@ -160,12 +162,15 @@ public class AdvancedTeleOp extends LinearOpMode {
                 );
                 aimStatus = "TRACKING " + target.clusterName;
             } else if (autoAimEnabled && !targetAvailable) {
-                // Hold the last mechanical angle instead of snapping to zero
-                // when the camera briefly loses the target.
-                turretController.setTargetDeg(
-                        currentTurretAngleDeg,
-                        currentTurretAngleDeg
-                );
+                // Capture the current angle once on dropout. Repeatedly moving
+                // the goal to the measured angle would make the controller chase
+                // its own measurement instead of holding a fixed position.
+                if (!"NO FRESH TARGET".equals(aimStatus)) {
+                    turretController.setTargetDeg(
+                            currentTurretAngleDeg,
+                            currentTurretAngleDeg
+                    );
+                }
                 aimStatus = "NO FRESH TARGET";
             }
 
@@ -308,6 +313,21 @@ public class AdvancedTeleOp extends LinearOpMode {
             slowDrive = !slowDrive;
         }
         previousRightBumper = rb;
+
+        boolean y = gamepad1.y;
+        if (y && !previousY) {
+            // Re-zero the local field heading while the robot is stationary
+            // and aligned with the direction the drivers want to call forward.
+            Pose currentPose = follower.pose();
+            follower.setPose(new Pose(currentPose.x(), currentPose.y(), 0.0));
+            poseHistory.clear();
+            hiveTracker.resetTarget();
+            turretController.reset(currentTurretAngleDeg);
+            autoAimEnabled = false;
+            targetBearingDeg = Double.NaN;
+            aimStatus = "HEADING ZEROED - RE-ENABLE AIM";
+        }
+        previousY = y;
     }
 
     private void updateTurret(double dt) {
@@ -326,8 +346,14 @@ public class AdvancedTeleOp extends LinearOpMode {
                     && power < 0.0) power = 0.0;
 
             turret.setPower(power);
+            manualTurretActive = true;
             aimStatus = "MANUAL TURRET";
             return;
+        }
+
+        if (manualTurretActive) {
+            turretController.reset(currentTurretAngleDeg);
+            manualTurretActive = false;
         }
 
         if (!turretHomed) {
