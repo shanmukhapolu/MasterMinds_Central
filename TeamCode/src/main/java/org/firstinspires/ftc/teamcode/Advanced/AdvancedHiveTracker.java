@@ -196,7 +196,7 @@ public final class AdvancedHiveTracker {
             lockedClusterName = selectedName;
             estimate = null;
         }
-        lockedLastSeenNs = captureNs;
+        lockedLastSeenNs = System.nanoTime();
 
         AdvancedPoseHistory.Sample capturePose = history.sampleAt(captureNs);
         if (capturePose == null) {
@@ -204,9 +204,9 @@ public final class AdvancedHiveTracker {
             return;
         }
 
-        double xRight = best.ftcPose.x;
-        double yForward = best.ftcPose.y;
-        double zUp = best.ftcPose.z;
+        double xRight = selected.ftcPose.x;
+        double yForward = selected.ftcPose.y;
+        double zUp = selected.ftcPose.z;
 
         if (!Double.isFinite(xRight) || !Double.isFinite(yForward)
                 || !Double.isFinite(zUp)) {
@@ -217,7 +217,7 @@ public final class AdvancedHiveTracker {
         lastRawX = xRight;
         lastRawY = yForward;
         lastRawZ = zUp;
-        lastRawRoll = best.ftcPose.roll;
+        lastRawRoll = selected.ftcPose.roll;
 
         // FTC camera axes: X right, Y forward, Z up.
         // Robot axes used here: X forward, Y left, Z up.
