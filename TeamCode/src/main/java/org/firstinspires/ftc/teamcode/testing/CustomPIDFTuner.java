@@ -79,7 +79,7 @@ public class CustomPIDFTuner extends OpMode {
 
     private enum Gain { P, I, D, F }
     private Gain selectedGain = Gain.F;
-    private int stepIndex = 1;
+    private int stepIndex = 3;
 
     private final double[][] gainSteps = {
             {0.00010, 0.00005, 0.00001, 0.000005},       // P
@@ -91,6 +91,8 @@ public class CustomPIDFTuner extends OpMode {
     private boolean intakeOn = false;
     private boolean previousIntakeTrigger = false;
     private boolean previousBoosterOn = false;
+    private boolean previousBackButton = false;
+    private boolean previousStartButton = false;
 
     private long previousLoopNs = 0;
     private long lastSampleNs = 0;
@@ -506,7 +508,12 @@ public class CustomPIDFTuner extends OpMode {
         if (gamepad1.bWasPressed()) {
             stepIndex = (stepIndex + 1) % 4;
         }
-        if (gamepad1.backWasPressed()) {
+        boolean backPressed = gamepad1.back && !previousBackButton;
+        boolean startPressed = gamepad1.start && !previousStartButton;
+        previousBackButton = gamepad1.back;
+        previousStartButton = gamepad1.start;
+
+        if (backPressed) {
             kP = DEFAULT_KP;
             kI = DEFAULT_KI;
             kD = DEFAULT_KD;
@@ -514,7 +521,7 @@ public class CustomPIDFTuner extends OpMode {
             integralError = 0;
             beginResponseMeasurement();
         }
-        if (gamepad1.startWasPressed()) resetStatistics();
+        if (startPressed) resetStatistics();
 
         // Read encoder velocity. getVelocity() remains available in
         // RUN_WITHOUT_ENCODER; the Hub's closed-loop velocity controller is not used.
