@@ -1,4 +1,3 @@
-
 package org.firstinspires.ftc.teamcode.teleop;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
@@ -43,35 +42,38 @@ public class V1TeleOp extends LinearOpMode {
 
     private GoBildaPinpointDriver pinpoint;
 
+    private boolean previousX = false;
+
     // ==============================
     // FLOWER SERVO
     // ==============================
 
     private Servo flower;
 
-    private static final double FLOWER_START_POSITION = 0.5;
-    private static final double FLOWER_STEP = 0.1;
+    private static final double FLOWER_UP_POSITION = 0.6;
+    private static final double FLOWER_DOWN_POSITION = 0.2;
 
-    private static final double FLOWER_MIN_POSITION = 0.0;
-    private static final double FLOWER_MAX_POSITION = 1.0;
+    private double flowerPosition = FLOWER_UP_POSITION;
+    private boolean previousRightBumper = false;
 
-    private double flowerPosition = FLOWER_START_POSITION;
+    // ==============================
+    // BOOSTER SETTINGS
+    // ==============================
 
-    private boolean previousY = false;
-    private boolean previousA = false;
+    private static final double BOOSTER_FORWARD_POWER = 1.0;
+    private static final double BOOSTER_IDLE_REVERSE_POWER = -0.1;
 
     // ==============================
     // FLYWHEEL PIDF SETTINGS
     // ==============================
 
     private static final double FLYWHEEL_TICKS_PER_REV = 28.0;
-
     private static final double FLYWHEEL_TARGET_RPM = 2800.0;
 
     private static final double FLYWHEEL_TARGET_TPS =
             FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
 
-    private static final double FLYWHEEL_P = 100.0;
+    private static final double FLYWHEEL_P = 150.0;
     private static final double FLYWHEEL_I = 0.0;
     private static final double FLYWHEEL_D = 0.0;
     private static final double FLYWHEEL_F = 12.7;
@@ -80,7 +82,9 @@ public class V1TeleOp extends LinearOpMode {
     // TURRET SETTINGS
     // ==============================
 
-    private static final double TURRET_POWER = 1.0;
+    private static final double TURRET_POWER = 0.35;
+    private static final double TURRET_HOLD_POWER = 0.5;
+    private static final double TURRET_DEADZONE = 0.05;
 
     private static final double MOTOR_TICKS_PER_REV = 384.5;
     private static final double TURRET_GEAR_RATIO = 2.75;
@@ -96,8 +100,15 @@ public class V1TeleOp extends LinearOpMode {
     // INTAKE SETTINGS
     // ==============================
 
-    private boolean intakeOn = false;
-    private boolean previousLeftTrigger = false;
+    private boolean gamepad1IntakeOn = false;
+    private boolean gamepad2IntakeOn = false;
+
+    private boolean previousGamepad1LeftTrigger = false;
+    private boolean previousGamepad2LeftTrigger = false;
+
+    // ==============================
+    // MAIN
+    // ==============================
 
     @Override
     public void runOpMode() {
@@ -117,13 +128,11 @@ public class V1TeleOp extends LinearOpMode {
         flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
         turret = hardwareMap.get(DcMotorEx.class, "turret");
 
-        // goBILDA Pinpoint
         pinpoint = hardwareMap.get(
                 GoBildaPinpointDriver.class,
                 "pinpoint"
         );
 
-        // Flower positional servo
         flower = hardwareMap.get(Servo.class, "flower");
 
         // ==============================
@@ -172,11 +181,20 @@ public class V1TeleOp extends LinearOpMode {
         );
 
         // ==============================
-        // TURRET ENCODER RESET
+        // TURRET INITIALIZATION
         // ==============================
 
         turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        // Record the starting position.
+        int initialTurretPosition = turret.getCurrentPosition();
+
+        // Lock the turret at its starting position.
+        turret.setTargetPosition(initialTurretPosition);
+        turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        turret.setPower(TURRET_HOLD_POWER);
 
         // ==============================
         // ZERO POWER BEHAVIOR
@@ -187,21 +205,19 @@ public class V1TeleOp extends LinearOpMode {
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
         // ==============================
         // FLOWER INITIALIZATION
         // ==============================
 
-        flowerPosition = FLOWER_START_POSITION;
+        flowerPosition = FLOWER_UP_POSITION;
         flower.setPosition(flowerPosition);
 
         // ==============================
         // PINPOINT INITIALIZATION
         // ==============================
 
-        // The Pinpoint has its own onboard IMU.
-        // Keep the robot stationary during its IMU calibration.
+        // Keep robot stationary during initialization.
+        // Pinpoint heading is used for field-centric driving.
 
         // ==============================
         // FLYWHEEL STARTUP
@@ -212,12 +228,16 @@ public class V1TeleOp extends LinearOpMode {
         telemetry.addLine("V1TeleOp Initialized");
         telemetry.addData("Flywheel Target RPM", FLYWHEEL_TARGET_RPM);
         telemetry.addData("Flower Position", "%.2f", flowerPosition);
-        telemetry.addLine("Flower: Y = Up, A = Down");
-        telemetry.addLine("Turret: Hold D-pad to move");
-        telemetry.addLine("Heading: Pinpoint IMU");
+        telemetry.addLine("Gamepad 1: Drivetrain + Mechanisms");
+        telemetry.addLine("Gamepad 2: Intake + Booster + Turret");
+        telemetry.addLine("Turret: Gamepad 2 Left Stick X");
+        telemetry.addLine("Turret: Automatic Position Hold Enabled");
+        telemetry.addLine("Flower: Gamepad 1 RB");
         telemetry.update();
 
         waitForStart();
+
+        if (isStopRequested()) return;
 
         // ==============================
         // MAIN CONTROL LOOP
@@ -226,29 +246,55 @@ public class V1TeleOp extends LinearOpMode {
         while (opModeIsActive()) {
 
             // ==============================
-            // DRIVETRAIN
+            // PINPOINT HEADING
+            // ==============================
+
+            pinpoint.update();
+
+            boolean xPressed = gamepad1.x;
+
+            if (xPressed && !previousX) {
+                pinpoint.setHeading(0, AngleUnit.DEGREES);
+            }
+
+            previousX = xPressed;
+
+            double heading = pinpoint.getHeading(AngleUnit.DEGREES);
+            double headingRadians = Math.toRadians(heading);
+
+            // ==============================
+            // FIELD-CENTRIC DRIVETRAIN
+            // GAMEPAD 1
             // ==============================
 
             double y = -gamepad1.right_stick_y;
             double x = gamepad1.right_stick_x;
             double rx = gamepad1.left_stick_x;
 
+            double rotX =
+                    x * Math.cos(headingRadians)
+                            + y * Math.sin(headingRadians);
+
+            double rotY =
+                    -x * Math.sin(headingRadians)
+                            + y * Math.cos(headingRadians);
+
             double denominator = Math.max(
-                    Math.abs(y) + Math.abs(x) + Math.abs(rx),
+                    Math.abs(rotY) + Math.abs(rotX) + Math.abs(rx),
                     1.0
             );
 
             double frontLeftPower =
-                    (y + x + rx) / denominator;
+                    (rotY + rotX + rx) / denominator;
 
             double backLeftPower =
-                    (y - x + rx) / denominator;
+                    (rotY - rotX + rx) / denominator;
 
             double frontRightPower =
-                    (y - x - rx) / denominator;
+                    (rotY - rotX - rx) / denominator;
 
             double backRightPower =
-                    (y + x - rx) / denominator;
+                    (rotY + rotX - rx) / denominator;
 
             frontLeft.setPower(frontLeftPower);
             backLeft.setPower(backLeftPower);
@@ -256,19 +302,35 @@ public class V1TeleOp extends LinearOpMode {
             backRight.setPower(backRightPower);
 
             // ==============================
-            // INTAKE TOGGLE
+            // INTAKE
+            // GAMEPAD 1 + GAMEPAD 2
             // ==============================
 
-            boolean leftTriggerPressed =
+            boolean gamepad1LeftTrigger =
                     gamepad1.left_trigger > 0.5;
 
-            if (leftTriggerPressed && !previousLeftTrigger) {
-                intakeOn = !intakeOn;
+            if (gamepad1LeftTrigger && !previousGamepad1LeftTrigger) {
+                gamepad1IntakeOn = !gamepad1IntakeOn;
             }
 
-            previousLeftTrigger = leftTriggerPressed;
+            previousGamepad1LeftTrigger = gamepad1LeftTrigger;
 
-            if (gamepad1.left_bumper) {
+            boolean gamepad2LeftTrigger =
+                    gamepad2.left_trigger > 0.5;
+
+            if (gamepad2LeftTrigger && !previousGamepad2LeftTrigger) {
+                gamepad2IntakeOn = !gamepad2IntakeOn;
+            }
+
+            previousGamepad2LeftTrigger = gamepad2LeftTrigger;
+
+            boolean intakeOn =
+                    gamepad1IntakeOn || gamepad2IntakeOn;
+
+            boolean intakeReverse =
+                    gamepad1.left_bumper || gamepad2.left_bumper;
+
+            if (intakeReverse) {
                 intake.setPower(-1.0);
             } else if (intakeOn) {
                 intake.setPower(1.0);
@@ -278,13 +340,22 @@ public class V1TeleOp extends LinearOpMode {
 
             // ==============================
             // BOOSTER
+            // GAMEPAD 1 + GAMEPAD 2
             // ==============================
 
-            if (gamepad1.right_trigger > 0.5) {
-                booster.setPower(1.0);
+            boolean boosterOn =
+                    gamepad1.right_trigger > 0.5
+                            || gamepad2.right_trigger > 0.5;
+
+            double boosterPower;
+
+            if (boosterOn) {
+                boosterPower = BOOSTER_FORWARD_POWER;
             } else {
-                booster.setPower(0);
+                boosterPower = BOOSTER_IDLE_REVERSE_POWER;
             }
+
+            booster.setPower(boosterPower);
 
             // ==============================
             // FLYWHEEL VELOCITY CONTROL
@@ -302,30 +373,28 @@ public class V1TeleOp extends LinearOpMode {
 
             // ==============================
             // TURRET CONTROLS
+            // GAMEPAD 2 LEFT STICK X
             // ==============================
 
-            boolean turretRight = gamepad1.dpad_right;
-            boolean turretLeft = gamepad1.dpad_left;
+            double turretInput = gamepad2.left_stick_x;
 
-            if (turretRight || turretLeft) {
+            if (Math.abs(turretInput) > TURRET_DEADZONE) {
+
+                // Switch to manual control.
 
                 if (turret.getMode() != DcMotor.RunMode.RUN_USING_ENCODER) {
                     turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
                 }
 
-                if (turretRight && !turretLeft) {
-                    turret.setPower(-TURRET_POWER);
-                }
-                else if (turretLeft && !turretRight) {
-                    turret.setPower(TURRET_POWER);
-                }
-                else {
-                    turret.setPower(0);
-                }
+                // Reduced manual movement sensitivity.
+
+                turret.setPower(-turretInput * TURRET_POWER);
 
                 turretWasMoving = true;
 
             } else {
+
+                // When the joystick is released, lock the current position.
 
                 if (turretWasMoving) {
 
@@ -333,57 +402,31 @@ public class V1TeleOp extends LinearOpMode {
 
                     turret.setTargetPosition(stoppingPosition);
                     turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-                    turret.setPower(1.0);
+                    turret.setPower(TURRET_HOLD_POWER);
 
                     turretWasMoving = false;
                 }
             }
 
             // ==============================
-            // FLOWER SERVO CONTROLS
+            // FLOWER SERVO TOGGLE
+            // GAMEPAD 1 RIGHT BUMPER
             // ==============================
 
-            boolean yPressed = gamepad1.y;
-            boolean aPressed = gamepad1.a;
+            boolean rightBumperPressed = gamepad1.right_bumper;
 
-            // Y: Increase position by 0.1
-            if (yPressed && !previousY && !aPressed) {
+            if (rightBumperPressed && !previousRightBumper) {
 
-                flowerPosition += FLOWER_STEP;
+                if (flowerPosition == FLOWER_UP_POSITION) {
+                    flowerPosition = FLOWER_DOWN_POSITION;
+                } else {
+                    flowerPosition = FLOWER_UP_POSITION;
+                }
 
+                flower.setPosition(flowerPosition);
             }
 
-            // A: Decrease position by 0.1
-            else if (aPressed && !previousA && !yPressed) {
-
-                flowerPosition -= FLOWER_STEP;
-
-            }
-
-            // Keep servo position between 0.0 and 1.0
-            flowerPosition = Math.max(
-                    FLOWER_MIN_POSITION,
-                    Math.min(FLOWER_MAX_POSITION, flowerPosition)
-            );
-
-            flower.setPosition(flowerPosition);
-
-            previousY = yPressed;
-            previousA = aPressed;
-
-            // ==============================
-            // PINPOINT HEADING
-            // ==============================
-
-            // Update Pinpoint readings each loop
-            pinpoint.update();
-
-            // X resets the Pinpoint heading reference
-            if (gamepad1.x) {
-                pinpoint.setHeading(0, AngleUnit.DEGREES);
-            }
-
-            double heading = pinpoint.getHeading(AngleUnit.DEGREES);
+            previousRightBumper = rightBumperPressed;
 
             // ==============================
             // TURRET ENCODER CALCULATIONS
@@ -421,19 +464,33 @@ public class V1TeleOp extends LinearOpMode {
 
             telemetry.addLine("===== DRIVETRAIN =====");
 
+            telemetry.addData("Drive Mode", "FIELD CENTRIC");
+            telemetry.addData("Field Heading", "%.2f degrees", heading);
+
             telemetry.addData("Front Left", "%.2f", frontLeftPower);
             telemetry.addData("Front Right", "%.2f", frontRightPower);
             telemetry.addData("Back Left", "%.2f", backLeftPower);
             telemetry.addData("Back Right", "%.2f", backRightPower);
 
+            telemetry.addData("Field X", "%.2f", rotX);
+            telemetry.addData("Field Y", "%.2f", rotY);
+
             telemetry.addLine("===== MECHANISMS =====");
 
             telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
-            telemetry.addData("Outtake Override", gamepad1.left_bumper);
+            telemetry.addData("Gamepad 1 Intake", gamepad1IntakeOn ? "ON" : "OFF");
+            telemetry.addData("Gamepad 2 Intake", gamepad2IntakeOn ? "ON" : "OFF");
+
+            telemetry.addData("Intake Reverse", intakeReverse);
+
             telemetry.addData(
                     "Booster",
-                    gamepad1.right_trigger > 0.5 ? "ON" : "OFF"
+                    boosterOn ? "FORWARD" : "IDLE REVERSE"
             );
+
+            telemetry.addData("Booster Power", "%.2f", boosterPower);
+            telemetry.addData("Gamepad 1 Booster", gamepad1.right_trigger > 0.5);
+            telemetry.addData("Gamepad 2 Booster", gamepad2.right_trigger > 0.5);
 
             telemetry.addData("Flywheel Target RPM", "%.1f", FLYWHEEL_TARGET_RPM);
             telemetry.addData("Flywheel Current RPM", "%.1f", flywheelCurrentRPM);
@@ -453,7 +510,9 @@ public class V1TeleOp extends LinearOpMode {
                     turretWasMoving ? "MANUAL MOVEMENT" : "POSITION HOLD"
             );
 
-            telemetry.addData("Turret Power", TURRET_POWER);
+            telemetry.addData("Turret Input", "%.2f", turretInput);
+            telemetry.addData("Turret Manual Power", TURRET_POWER);
+            telemetry.addData("Turret Hold Power", TURRET_HOLD_POWER);
             telemetry.addData("Encoder Ticks", turretTicks);
 
             telemetry.addData("Motor Rotations", "%.3f", motorRotations);
@@ -479,13 +538,22 @@ public class V1TeleOp extends LinearOpMode {
 
             telemetry.addLine("===== FLOWER SERVO =====");
 
+            telemetry.addData(
+                    "Flower State",
+                    flowerPosition == FLOWER_UP_POSITION ? "UP" : "DOWN"
+            );
+
             telemetry.addData("Flower Position", "%.2f", flowerPosition);
-            telemetry.addData("Flower Up (Y)", "Increase by 0.1");
-            telemetry.addData("Flower Down (A)", "Decrease by 0.1");
+            telemetry.addData("Flower Control", "Gamepad 1 RB: Toggle");
 
             telemetry.addLine("===== PINPOINT IMU =====");
 
-            telemetry.addData("Robot Heading", "%.2f°", heading);
+            telemetry.addData("Robot Heading", "%.2f degrees", heading);
+            telemetry.addData("Reset Heading", "Gamepad 1 X");
+
+            telemetry.addLine("===== CONTROLLER MAP =====");
+            telemetry.addData("Gamepad 1", "Drive + Intake + Booster + Flower");
+            telemetry.addData("Gamepad 2", "Intake + Booster + Turret");
 
             telemetry.update();
         }
