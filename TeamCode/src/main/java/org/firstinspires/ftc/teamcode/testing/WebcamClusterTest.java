@@ -1,10 +1,14 @@
 
 package org.firstinspires.ftc.teamcode.testing;
 
+import android.util.Size;
+
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
@@ -16,6 +20,11 @@ import java.util.List;
 @TeleOp(name = "Webcam Cluster Test", group = "Vision")
 public class WebcamClusterTest extends LinearOpMode {
 
+    // Camera configuration
+    private static final String CAMERA_NAME = "Webcam 1";
+    private static final int CAMERA_WIDTH = 640;
+    private static final int CAMERA_HEIGHT = 480;
+
     private VisionPortal visionPortal;
     private AprilTagProcessor aprilTag;
 
@@ -24,25 +33,62 @@ public class WebcamClusterTest extends LinearOpMode {
 
         // Initialize AprilTag processor.
         aprilTag = new AprilTagProcessor.Builder()
+                .setOutputUnits(
+                        DistanceUnit.INCH,
+                        AngleUnit.DEGREES
+                )
+                .setDrawTagOutline(true)
+                .setDrawAxes(true)
                 .build();
 
-        // Initialize USB webcam.
+        // Retrieve Logitech C270 webcam.
         WebcamName webcam = hardwareMap.get(
                 WebcamName.class,
-                "Webcam 1"
+                CAMERA_NAME
         );
 
-        // Create VisionPortal.
+        // Initialize VisionPortal.
         visionPortal = new VisionPortal.Builder()
                 .setCamera(webcam)
-                .addProcessor(aprilTag)
                 .setCameraResolution(
-                        new android.util.Size(640, 480)
+                        new Size(CAMERA_WIDTH, CAMERA_HEIGHT)
                 )
+                .addProcessor(aprilTag)
                 .build();
 
-        telemetry.addLine("Webcam initialized.");
-        telemetry.addLine("Waiting for camera...");
+        telemetry.addLine("WEBCAM CLUSTER TEST");
+        telemetry.addLine("----------------------------");
+        telemetry.addData("Camera", CAMERA_NAME);
+        telemetry.addData(
+                "Resolution",
+                "%d x %d",
+                CAMERA_WIDTH,
+                CAMERA_HEIGHT
+        );
+        telemetry.addLine("Initializing camera...");
+        telemetry.update();
+
+        // Wait for camera to start streaming.
+        while (!isStopRequested()
+                && visionPortal.getCameraState()
+                != VisionPortal.CameraState.STREAMING) {
+
+            telemetry.addData(
+                    "Camera State",
+                    visionPortal.getCameraState()
+            );
+            telemetry.update();
+
+            sleep(50);
+        }
+
+        if (isStopRequested()) {
+            visionPortal.close();
+            return;
+        }
+
+        telemetry.addLine("Camera streaming successfully.");
+        telemetry.addLine("Waiting for AprilTag clusters...");
         telemetry.update();
 
         waitForStart();
@@ -52,21 +98,23 @@ public class WebcamClusterTest extends LinearOpMode {
             List<AprilTagDetection> detections =
                     aprilTag.getDetections();
 
+            telemetry.addLine("========== CAMERA ==========");
+
             telemetry.addData(
-                    "Camera",
+                    "Camera State",
                     visionPortal.getCameraState()
             );
 
             telemetry.addData(
-                    "Total detections",
+                    "Total Detections",
                     detections.size()
             );
 
             int clusterCount = 0;
+            int normalTagCount = 0;
 
             for (AprilTagDetection detection : detections) {
 
-                // BioBuzz cluster detection.
                 if (detection instanceof AprilTagClusterDetection) {
 
                     AprilTagClusterDetection cluster =
@@ -75,23 +123,28 @@ public class WebcamClusterTest extends LinearOpMode {
                     clusterCount++;
 
                     telemetry.addLine(
-                            "============================"
+                            "========== CLUSTER =========="
                     );
 
+                    // Cluster metadata.
                     telemetry.addData(
                             "Cluster",
-                            cluster.metadata.name
+                            cluster.metadata != null
+                                    ? cluster.metadata.name
+                                    : "Unknown"
                     );
 
                     telemetry.addData(
-                            "Tags detected",
+                            "Tags Found",
                             "%d%%",
                             cluster.percentClusterFound
                     );
 
                     if (detection.ftcPose != null) {
 
-                        // Position relative to camera, in inches.
+                        // Camera-relative position.
+                        telemetry.addLine("--- POSITION ---");
+
                         telemetry.addData(
                                 "X (Right)",
                                 "%.2f in",
@@ -110,7 +163,9 @@ public class WebcamClusterTest extends LinearOpMode {
                                 detection.ftcPose.z
                         );
 
-                        // Orientation relative to camera.
+                        // Camera-relative orientation.
+                        telemetry.addLine("--- ORIENTATION ---");
+
                         telemetry.addData(
                                 "Pitch",
                                 "%.2f deg",
@@ -129,7 +184,9 @@ public class WebcamClusterTest extends LinearOpMode {
                                 detection.ftcPose.yaw
                         );
 
-                        // Convenient polar measurements.
+                        // Polar measurements.
+                        telemetry.addLine("--- POLAR DATA ---");
+
                         telemetry.addData(
                                 "Range",
                                 "%.2f in",
@@ -147,24 +204,34 @@ public class WebcamClusterTest extends LinearOpMode {
                                 "%.2f deg",
                                 detection.ftcPose.elevation
                         );
+
                     } else {
-                        telemetry.addLine("Cluster pose unavailable.");
+                        telemetry.addLine(
+                                "Cluster pose unavailable."
+                        );
                     }
 
                 } else {
-                    telemetry.addLine(
-                            "Non-cluster AprilTag detected."
-                    );
+                    normalTagCount++;
                 }
             }
 
+            telemetry.addLine("========== SUMMARY ==========");
+
             telemetry.addData(
-                    "Clusters found",
+                    "Clusters Found",
                     clusterCount
             );
 
+            telemetry.addData(
+                    "Individual Tags",
+                    normalTagCount
+            );
+
             if (clusterCount == 0) {
-                telemetry.addLine("No AprilTag clusters visible.");
+                telemetry.addLine(
+                        "No AprilTag clusters currently visible."
+                );
             }
 
             telemetry.update();

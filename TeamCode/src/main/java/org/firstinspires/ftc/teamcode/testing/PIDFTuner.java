@@ -29,7 +29,7 @@ public class PIDFTuner extends OpMode {
     private static final double TARGET_STEP_RPM = 10.0;
 
     // PIDF values
-    private double P = 100.0;
+    private double P = 170.0;
     private double I = 0.0;
     private double D = 0.0;
     private double F = 12.7;
