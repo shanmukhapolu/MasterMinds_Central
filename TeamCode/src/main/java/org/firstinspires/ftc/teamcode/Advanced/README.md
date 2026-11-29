@@ -7,21 +7,21 @@ TeleOp, test, Pedro, or constants file.
 
 The drivetrain and Pinpoint are instantiated with:
 
-\`org.firstinspires.ftc.teamcode.pedro.Constants.createFollower(hardwareMap)\`
+`org.firstinspires.ftc.teamcode.pedro.Constants.createFollower(hardwareMap)`
 
 This intentionally reuses the team's canonical mecanum directions, hardware
 names, Pinpoint device name, encoder resolution, pod offsets, and encoder
 directions. Do not duplicate those settings in this package.
 
-The mechanism values are isolated in \`AdvancedTuning.java\`. They are based on
+The mechanism values are isolated in `AdvancedTuning.java`. They are based on
 the current team TeleOp and PIDF tuner files:
 
 - flywheel: 28 ticks/rev, 2800 RPM, PIDF 150 / 0 / 0 / 12.7
 - turret: 384.5 motor counts/rev, 2.75:1 reduction, positive encoder sign
 - booster: 1500 RPM target, motor ticks/rev read from the configured motor type
 - intake: reversed direction
-- flower: continuous-rotation servo named \`flower\`
-- camera: \`Webcam 1\`, 640x480
+- flower: continuous-rotation servo named `flower`
+- camera: `Webcam 1`, 640x480
 
 ## One-gamepad controls
 
@@ -33,6 +33,7 @@ the current team TeleOp and PIDF tuner files:
 | A | Toggle C270 auto-aim |
 | B | Toggle flywheel |
 | X | Toggle RED / BLUE alliance |
+| Y | Re-zero the local field heading while stationary (then re-enable aim) |
 | Left trigger | Toggle intake |
 | Left bumper | Reverse intake while held |
 | Right trigger | Request booster feed; gated by flywheel/aim readiness |
@@ -46,7 +47,7 @@ is not reset at an arbitrary position.
 ## Camera geometry that must be measured
 
 The current advanced Limelight TeleOp sets the camera as turret-mounted, so
-\`CAMERA_ON_TURRET\` defaults to true. Verify that the C270 is physically mounted
+`CAMERA_ON_TURRET` defaults to true. Verify that the C270 is physically mounted
 on the turret. If it is chassis-mounted, set that value to false.
 
 The following values are deliberately set to zero until measured:
