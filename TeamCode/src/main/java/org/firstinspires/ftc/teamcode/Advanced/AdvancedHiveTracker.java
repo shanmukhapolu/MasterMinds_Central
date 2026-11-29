@@ -60,6 +60,9 @@ public final class AdvancedHiveTracker {
     private final VisionPortal portal;
 
     private String alliance = "BLUE";
+    private String lockedClusterName;
+    private long lockedLastSeenNs;
+    private static final long LOCK_GRACE_NS = 200_000_000L;
     private Target estimate;
     private long lastProcessedFrameNs;
     private long lastAcceptedFrameNs;
@@ -98,7 +101,20 @@ public final class AdvancedHiveTracker {
             this.alliance = alliance;
             estimate = null;
             lastAcceptedFrameNs = 0;
+            lastProcessedFrameNs = 0;
+            lockedClusterName = null;
+            lockedLastSeenNs = 0;
         }
+    }
+
+    /** Clear a field-frame estimate after a heading reference is changed. */
+    public void resetTarget() {
+        estimate = null;
+        lastAcceptedFrameNs = 0;
+        lastProcessedFrameNs = 0;
+        lockedClusterName = null;
+        lockedLastSeenNs = 0;
+        status = "TARGET RESET";
     }
 
     public String getAlliance() {
@@ -116,6 +132,7 @@ public final class AdvancedHiveTracker {
         clusterCount = 0;
 
         AprilTagClusterDetection best = null;
+        AprilTagClusterDetection lockedCandidate = null;
         for (AprilTagDetection detection : detections) {
             if (!(detection instanceof AprilTagClusterDetection)) continue;
 
@@ -132,12 +149,17 @@ public final class AdvancedHiveTracker {
             if (cluster.percentClusterFound < AdvancedTuning.MIN_CLUSTER_PERCENT) continue;
 
             double roll = cluster.ftcPose.roll;
-            // FIRST's FTC cluster guidance: |roll| < 90 degrees indicates that
-            // the CELL is in a right-side-up, scorable orientation. We use a
-            // small margin from 90 to avoid aiming during a transition.
+            // FIRST's FTC cluster guidance: |roll| < 90 degrees indicates
+            // a right-side-up, scorable CELL.
             if (!Double.isFinite(roll)
                     || Math.abs(roll) >= AdvancedTuning.SCORABLE_ROLL_LIMIT_DEG) {
                 continue;
+            }
+            if (!Double.isFinite(cluster.ftcPose.range)) continue;
+
+            if (lockedClusterName != null
+                    && lockedClusterName.equalsIgnoreCase(cluster.metadata.name)) {
+                lockedCandidate = cluster;
             }
 
             if (best == null
@@ -148,13 +170,33 @@ public final class AdvancedHiveTracker {
             }
         }
 
-        if (best == null) {
-            status = detections.isEmpty() ? "NO DETECTIONS" : "NO SCORABLE ALLIANCE CELL";
+        // Hysteresis: retain the selected CELL while it remains visible. If it
+        // briefly disappears, wait before switching to the other CELL.
+        AprilTagClusterDetection selected;
+        if (lockedCandidate != null) {
+            selected = lockedCandidate;
+        } else if (lockedClusterName == null
+                || System.nanoTime() - lockedLastSeenNs > LOCK_GRACE_NS) {
+            selected = best;
+        } else {
+            selected = null;
+        }
+
+        if (selected == null) {
+            status = best == null ? "HOLDING CELL LOCK" : "CELL LOCK GRACE";
             return;
         }
 
-        long captureNs = best.frameAcquisitionNanoTime;
+        long captureNs = selected.frameAcquisitionNanoTime;
         lastProcessedFrameNs = captureNs;
+
+        String selectedName = selected.metadata.name;
+        if (lockedClusterName == null
+                || !lockedClusterName.equals(selectedName)) {
+            lockedClusterName = selectedName;
+            estimate = null;
+        }
+        lockedLastSeenNs = captureNs;
 
         AdvancedPoseHistory.Sample capturePose = history.sampleAt(captureNs);
         if (capturePose == null) {
@@ -229,16 +271,16 @@ public final class AdvancedHiveTracker {
         double fieldY = capturePose.y + robotForward * sinH + robotLeft * cosH;
         double fieldZ = robotUp;
 
-        String name = best.metadata.name;
+        String name = selected.metadata.name;
         Target measurement = new Target(
                 name,
                 fieldX,
                 fieldY,
                 fieldZ,
-                best.ftcPose.range,
-                best.ftcPose.bearing,
-                best.ftcPose.roll,
-                best.percentClusterFound,
+                selected.ftcPose.range,
+                selected.ftcPose.bearing,
+                selected.ftcPose.roll,
+                selected.percentClusterFound,
                 captureNs
         );
 
@@ -247,7 +289,7 @@ public final class AdvancedHiveTracker {
         } else {
             // More visible member tags means a more trusted measurement.
             double visibility = Math.max(0.0,
-                    Math.min(1.0, best.percentClusterFound / 100.0));
+                    Math.min(1.0, selected.percentClusterFound / 100.0));
             double alpha = AdvancedTuning.TARGET_FILTER_ALPHA_MIN
                     + visibility * (AdvancedTuning.TARGET_FILTER_ALPHA_MAX
                     - AdvancedTuning.TARGET_FILTER_ALPHA_MIN);
