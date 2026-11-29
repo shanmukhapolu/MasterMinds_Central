@@ -120,8 +120,6 @@ public class CustomPIDFTuner extends OpMode {
     private double windowMaxRPM = 0;
     private double windowStdDevRPM = 0;
     private int errorZeroCrossings = 0;
-    private double previousSampleError = 0;
-    private boolean previousSampleErrorValid = false;
 
     // Target-change / spin-up response measurements.
     private long responseStartNs = 0;
@@ -203,6 +201,17 @@ public class CustomPIDFTuner extends OpMode {
         responsePeakRPM = filteredRPM();
         lastSettlingSec = -1;
         lastOvershootRPM = 0;
+
+        // Discard samples from the previous target/gain so the advisor never
+        // mixes old operating conditions into the next diagnosis.
+        windowIndex = 0;
+        windowCount = 0;
+        windowAverageRPM = 0;
+        windowMinRPM = 0;
+        windowMaxRPM = 0;
+        windowStdDevRPM = 0;
+        errorZeroCrossings = 0;
+        lastSampleNs = 0;
     }
 
     private void updateResponseMeasurement(long now) {
@@ -248,19 +257,26 @@ public class CustomPIDFTuner extends OpMode {
         double squaredError = 0;
         errorZeroCrossings = 0;
         double deadband = Math.max(15.0, targetRPM * 0.005);
-        for (int i = 0; i < windowCount; i++) {
-            double value = rpmWindow[i];
+        double previousError = 0;
+        boolean hasPreviousError = false;
+
+        // The ring buffer wraps. Walk it from the oldest sample to the newest
+        // so crossing counts reflect time order rather than array index order.
+        int oldestIndex = windowCount == WINDOW_SIZE ? windowIndex : 0;
+        for (int j = 0; j < windowCount; j++) {
+            int index = (oldestIndex + j) % WINDOW_SIZE;
+            double value = rpmWindow[index];
             double deviation = value - windowAverageRPM;
             squaredError += deviation * deviation;
 
             double sampleError = targetRPM - value;
             if (Math.abs(sampleError) > deadband) {
-                if (previousSampleErrorValid
-                        && Math.signum(sampleError) != Math.signum(previousSampleError)) {
+                if (hasPreviousError
+                        && Math.signum(sampleError) != Math.signum(previousError)) {
                     errorZeroCrossings++;
                 }
-                previousSampleError = sampleError;
-                previousSampleErrorValid = true;
+                previousError = sampleError;
+                hasPreviousError = true;
             }
         }
         windowStdDevRPM = windowCount == 0
