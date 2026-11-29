@@ -457,6 +457,10 @@ public class AdvancedTeleOp extends LinearOpMode {
                 turretController.reset(0.0);
             }
             turret.setPower(0.0);
+        } else if (centered) {
+            // Stop immediately once both switches agree. Wait for the turret
+            // to settle before latching the software encoder zero.
+            turret.setPower(0.0);
         } else if (!turretHomed) {
             boolean jogLeft = gamepad1.dpad_left;
             boolean jogRight = gamepad1.dpad_right;
