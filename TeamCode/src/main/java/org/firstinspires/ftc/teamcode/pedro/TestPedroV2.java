@@ -7,6 +7,9 @@ import com.pedropathing.api.Paths;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.pedropathing.ivy.Scheduler;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -506,9 +509,12 @@ public class TestPedroV2 extends LinearOpMode {
             return false;
         }
 
+        // Feed continuously while shooting: intake and booster must run together.
+        intake.setPower(INTAKE_POWER);
         booster.setPower(BOOSTER_POWER);
-        waitWhileActive(BOOSTER_RUN_SECONDS, "Booster feeding balls");
+        waitWhileActive(BOOSTER_RUN_SECONDS, "Intake + booster feeding balls");
         booster.setPower(0);
+        intake.setPower(0);
         flywheelEnabled = false;
         flywheel.setPower(0);
         return opModeIsActive();
@@ -523,14 +529,19 @@ public class TestPedroV2 extends LinearOpMode {
             return false;
         }
 
-        follower.follow(path);
+        // Use the exact Pedro/Ivy command mechanism from TestPedro.java.
+        // TestPedro schedules follow(follower, path), then services both the
+        // follower and Scheduler on every OpMode loop.
+        schedule(follow(follower, path));
         long startNs = System.nanoTime();
+        boolean schedulerServiced = false;
 
         while (opModeIsActive()
-                && follower.isBusy()
                 && (System.nanoTime() - startNs) / 1e9 < timeoutSeconds) {
 
             follower.update();
+            Scheduler.execute();
+            schedulerServiced = true;
 
             telemetry.addData("Path", name);
             telemetry.addData("X", "%.1f", follower.pose().x());
@@ -540,6 +551,13 @@ public class TestPedroV2 extends LinearOpMode {
             telemetry.addData("Distance remaining", "%.1f in",
                     follower.distanceToEndpoint());
             telemetry.update();
+
+            // The scheduled Pedro follow command completes when the follower
+            // finishes its path. Service Scheduler before checking completion.
+            if (schedulerServiced && !follower.isBusy()) {
+                Scheduler.execute();
+                break;
+            }
 
             idle();
         }
@@ -551,6 +569,7 @@ public class TestPedroV2 extends LinearOpMode {
         if (follower.isBusy()) {
             follower.stop();
             follower.update();
+            Scheduler.execute();
             telemetry.addData("Path error", name + " timed out");
             telemetry.update();
             return false;
@@ -573,6 +592,7 @@ public class TestPedroV2 extends LinearOpMode {
     @Override
     public void runOpMode() {
         try {
+            Scheduler.reset();
             initializeHardware();
 
             // Slow the Foresight velocity limits before constructing the follower.
