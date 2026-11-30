@@ -480,7 +480,7 @@ public class TestPedroV2 extends LinearOpMode {
         }
     }
 
-    private boolean shoot(String label, boolean requireAim) {
+    private boolean shoot(String label) {
         telemetry.addLine("Preparing shot: " + label);
         telemetry.update();
 
@@ -491,7 +491,7 @@ public class TestPedroV2 extends LinearOpMode {
         flywheelIntegralError = 0;
 
         boolean aimed = aimAtBlueScoringCluster(label);
-        if (!aimed && requireAim) {
+        if (!aimed) {
             flywheelEnabled = false;
             flywheel.setPower(0);
             telemetry.addLine("Shot cancelled: target was not confidently centered.");
@@ -501,7 +501,8 @@ public class TestPedroV2 extends LinearOpMode {
 
         waitWhileActive(FLYWHEEL_SPINUP_SECONDS, "Flywheel spin-up");
         if (!opModeIsActive()) {
-            flywheel.setVelocity(0);
+            flywheelEnabled = false;
+            flywheel.setPower(0);
             return false;
         }
 
@@ -605,7 +606,7 @@ public class TestPedroV2 extends LinearOpMode {
             }
 
             // 1. Aim at the blue scoring cluster and shoot from the starting position.
-            if (!shoot("Initial blue scoring volley", true)) {
+            if (!shoot("Initial blue scoring volley")) {
                 telemetry.addLine("Initial shot did not complete; stopping for safety.");
                 telemetry.update();
                 return;
@@ -631,7 +632,7 @@ public class TestPedroV2 extends LinearOpMode {
             if (hiveStillScorable) {
                 if (!followPath(reversePath1ToStart(), "Return to starting shooting position", 12.0)) return;
 
-                if (!shoot("Second starting-side volley", false)) return;
+                if (!shoot("Second starting-side volley")) return;
 
                 // Rejoin the original Path 4 start pose without running the intake.
                 if (!followPath(path1(), "Rejoin - Path 1", 10.0)) return;
@@ -641,7 +642,7 @@ public class TestPedroV2 extends LinearOpMode {
 
             // 5. Path 4 takes the robot to the next shooting position.
             if (!followPath(path4(), "Path 4 - move to second shooting position", 14.0)) return;
-            if (!shoot("Path 4 shooting position", false)) return;
+            if (!shoot("Path 4 shooting position")) return;
 
             // 6. Collect the next batch along Paths 5, 6, and 7.
             setIntake(true);
@@ -657,7 +658,7 @@ public class TestPedroV2 extends LinearOpMode {
 
             // 7. Path 8 moves to the final shooting location, then shoot.
             if (!followPath(path8(), "Path 8 - final shooting position", 10.0)) return;
-            if (!shoot("Final shooting position", false)) return;
+            if (!shoot("Final shooting position")) return;
 
             // 8. Path 9 moves into the loading zone.
             if (!followPath(path9(), "Path 9 - loading zone", 12.0)) return;
