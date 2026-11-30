@@ -16,7 +16,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
-@Autonomous(name = "FullPedroPath", group = "Autonomous")
+@Autonomous(name = "Blue Pedro Path (Slow)", group = "Autonomous")
 public class TestPedro extends LinearOpMode {
 
     private Follower follower;
@@ -62,6 +62,10 @@ public class TestPedro extends LinearOpMode {
     @Override
     public void runOpMode() {
         Scheduler.reset();
+        // Reduce autonomous speed while preserving the tuned Pedro follower.
+        Constants.foresightConfig.maxAchievableForwardVelocity.set(40.0);
+        Constants.foresightConfig.maxAchievableStrafeVelocity.set(36.0);
+
         follower = Constants.create(hardwareMap);
         follower.setPose(start);
         follower.update();
