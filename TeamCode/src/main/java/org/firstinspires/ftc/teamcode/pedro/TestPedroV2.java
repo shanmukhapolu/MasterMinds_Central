@@ -11,7 +11,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
@@ -85,11 +84,22 @@ public class TestPedroV2 extends LinearOpMode {
     private static final double FLYWHEEL_TARGET_RPM = 2800.0;
     private static final double FLYWHEEL_TARGET_TPS =
             FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
-    private static final double FLYWHEEL_P = 100.0;
+    // Match the current V1TeleOp custom controller (RUN_WITHOUT_ENCODER).
+    private static final double FLYWHEEL_P = 0.00020;
     private static final double FLYWHEEL_I = 0.0;
     private static final double FLYWHEEL_D = 0.0;
-    private static final double FLYWHEEL_F = 12.7;
+    private static final double FLYWHEEL_F = 0.00040;
+    private static final double MAX_FLYWHEEL_POWER = 0.85;
+    private static final double VELOCITY_FILTER_TAU_SEC = 0.045;
     private static final double FLYWHEEL_SPINUP_SECONDS = 1.0;
+
+    private boolean flywheelEnabled = false;
+    private long previousFlywheelLoopNs = 0;
+    private double flywheelLoopDt = 0.02;
+    private double flywheelFilteredTPS = 0.0;
+    private double previousFlywheelFilteredTPS = 0.0;
+    private boolean flywheelFilterInitialized = false;
+    private double flywheelIntegralError = 0.0;
 
     // Camera is attached to the turret. Bearing feedback turns the turret until
     // the target is centered in the camera image.
@@ -194,24 +204,17 @@ public class TestPedroV2 extends LinearOpMode {
 
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         booster.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         booster.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        flywheel.setPIDFCoefficients(
-                DcMotor.RunMode.RUN_USING_ENCODER,
-                new PIDFCoefficients(
-                        FLYWHEEL_P, FLYWHEEL_I, FLYWHEEL_D, FLYWHEEL_F
-                )
-        );
-
         flower.setPosition(FLOWER_UP);
         intake.setPower(0);
         booster.setPower(0);
-        flywheel.setVelocity(0);
+        flywheel.setPower(0);
         turret.setPower(0);
     }
 
@@ -241,6 +244,66 @@ public class TestPedroV2 extends LinearOpMode {
             sleep(50);
         }
         return visionPortal.getCameraState() == VisionPortal.CameraState.STREAMING;
+    }
+
+
+    private double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    /**
+     * Same filtered, software PIDF controller used by the current V1TeleOp.
+     * Call frequently while the flywheel is enabled; it is intentionally not
+     * using the Hub's built-in RUN_USING_ENCODER velocity controller.
+     */
+    private void updateFlywheelController() {
+        if (!flywheelEnabled || flywheel == null) {
+            return;
+        }
+
+        long now = System.nanoTime();
+        if (previousFlywheelLoopNs != 0) {
+            flywheelLoopDt = clamp(
+                    (now - previousFlywheelLoopNs) / 1e9,
+                    0.002,
+                    0.100
+            );
+        }
+        previousFlywheelLoopNs = now;
+
+        double rawTPS = flywheel.getVelocity();
+
+        if (!flywheelFilterInitialized) {
+            flywheelFilteredTPS = rawTPS;
+            previousFlywheelFilteredTPS = rawTPS;
+            flywheelFilterInitialized = true;
+        } else {
+            double alpha = flywheelLoopDt
+                    / (VELOCITY_FILTER_TAU_SEC + flywheelLoopDt);
+            flywheelFilteredTPS += alpha * (rawTPS - flywheelFilteredTPS);
+        }
+
+        double errorTPS = FLYWHEEL_TARGET_TPS - flywheelFilteredTPS;
+        double pOutput = FLYWHEEL_P * errorTPS;
+        double fOutput = FLYWHEEL_F * FLYWHEEL_TARGET_TPS;
+
+        double candidateIntegral = flywheelIntegralError + errorTPS * flywheelLoopDt;
+        double candidateIOutput = clamp(FLYWHEEL_I * candidateIntegral, -0.20, 0.20);
+        double dOutput = -FLYWHEEL_D
+                * (flywheelFilteredTPS - previousFlywheelFilteredTPS)
+                / flywheelLoopDt;
+        double candidateTotal = fOutput + pOutput + candidateIOutput + dOutput;
+
+        if ((candidateTotal >= 0 && candidateTotal <= MAX_FLYWHEEL_POWER)
+                || (candidateTotal > MAX_FLYWHEEL_POWER && errorTPS < 0)
+                || (candidateTotal < 0 && errorTPS > 0)) {
+            flywheelIntegralError = candidateIntegral;
+        }
+
+        double iOutput = clamp(FLYWHEEL_I * flywheelIntegralError, -0.20, 0.20);
+        double requestedPower = fOutput + pOutput + iOutput + dOutput;
+        flywheel.setPower(clamp(requestedPower, 0.0, MAX_FLYWHEEL_POWER));
+        previousFlywheelFilteredTPS = flywheelFilteredTPS;
     }
 
     // -------------------------------------------------------------------------
@@ -299,6 +362,7 @@ public class TestPedroV2 extends LinearOpMode {
                 telemetry.addData("Aiming", label);
                 telemetry.addLine("Searching for BLUE SCORING cluster...");
                 telemetry.update();
+                updateFlywheelController();
                 idle();
                 continue;
             }
@@ -322,6 +386,7 @@ public class TestPedroV2 extends LinearOpMode {
             }
 
             turret.setPower(power);
+            updateFlywheelController();
 
             telemetry.addData("Aiming", label);
             telemetry.addData("Cluster", cluster.metadata.name);
@@ -410,6 +475,7 @@ public class TestPedroV2 extends LinearOpMode {
             telemetry.addData("Remaining", "%.1f s",
                     Math.max(0, (endNs - System.nanoTime()) / 1e9));
             telemetry.update();
+            updateFlywheelController();
             idle();
         }
     }
@@ -419,11 +485,15 @@ public class TestPedroV2 extends LinearOpMode {
         telemetry.update();
 
         // Spin up while the turret is finding the target.
-        flywheel.setVelocity(FLYWHEEL_TARGET_TPS);
+        flywheelEnabled = true;
+        previousFlywheelLoopNs = 0;
+        flywheelFilterInitialized = false;
+        flywheelIntegralError = 0;
 
         boolean aimed = aimAtBlueScoringCluster(label);
         if (!aimed && requireAim) {
-            flywheel.setVelocity(0);
+            flywheelEnabled = false;
+            flywheel.setPower(0);
             telemetry.addLine("Shot cancelled: target was not confidently centered.");
             telemetry.update();
             return false;
@@ -438,7 +508,8 @@ public class TestPedroV2 extends LinearOpMode {
         booster.setPower(BOOSTER_POWER);
         waitWhileActive(BOOSTER_RUN_SECONDS, "Booster feeding balls");
         booster.setPower(0);
-        flywheel.setVelocity(0);
+        flywheelEnabled = false;
+        flywheel.setPower(0);
         return opModeIsActive();
     }
 
@@ -490,7 +561,7 @@ public class TestPedroV2 extends LinearOpMode {
     private void stopAllMechanisms() {
         if (intake != null) intake.setPower(0);
         if (booster != null) booster.setPower(0);
-        if (flywheel != null) flywheel.setVelocity(0);
+        if (flywheel != null) flywheel.setPower(0);
         if (turret != null) turret.setPower(0);
     }
 
