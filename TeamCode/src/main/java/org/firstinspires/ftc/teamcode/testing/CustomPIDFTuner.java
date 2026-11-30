@@ -425,6 +425,7 @@ public class CustomPIDFTuner extends OpMode {
         windowMaxRPM = 0;
         windowStdDevRPM = 0;
         errorZeroCrossings = 0;
+        previousSampleErrorValid = false;
         lastBoosterDropRPM = 0;
         lastBoosterRecoverySec = -1;
         beginResponseMeasurement();
