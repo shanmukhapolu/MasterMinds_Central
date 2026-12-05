@@ -1,4 +1,3 @@
-
 package org.firstinspires.ftc.teamcode.teleop;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
@@ -9,6 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -115,41 +115,19 @@ public class V2TeleOp_Red extends LinearOpMode {
     private static final double BOOSTER_IDLE_REVERSE_POWER = -0.1;
 
     // =========================================================
-    // CUSTOM FLYWHEEL PIDF SETTINGS
+    // FLYWHEEL PIDF SETTINGS
     // =========================================================
 
     private static final double FLYWHEEL_TICKS_PER_REV = 28.0;
-    private static final double FLYWHEEL_TARGET_RPM = 2800.0;
+    private static final double FLYWHEEL_TARGET_RPM = 2760.0;
 
     private static final double FLYWHEEL_TARGET_TPS =
             FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
 
-    private static final double FLYWHEEL_P = 0.00020;
+    private static final double FLYWHEEL_P = 170.0;
     private static final double FLYWHEEL_I = 0.0;
     private static final double FLYWHEEL_D = 0.0;
-    private static final double FLYWHEEL_F = 0.00040;
-
-    private static final double MAX_FLYWHEEL_POWER = 0.85;
-    private static final double VELOCITY_FILTER_TAU_SEC = 0.045;
-
-    private long previousFlywheelLoopNs = 0;
-
-    private double flywheelLoopDt = 0.02;
-    private double flywheelRawTPS = 0.0;
-    private double flywheelFilteredTPS = 0.0;
-    private double previousFlywheelFilteredTPS = 0.0;
-
-    private boolean flywheelFilterInitialized = false;
-
-    private double flywheelIntegralError = 0.0;
-
-    private double flywheelPOutput = 0.0;
-    private double flywheelIOutput = 0.0;
-    private double flywheelDOutput = 0.0;
-    private double flywheelFOutput = 0.0;
-
-    private double flywheelRequestedPower = 0.0;
-    private double flywheelAppliedPower = 0.0;
+    private static final double FLYWHEEL_F = 12.7;
 
     // =========================================================
     // INTAKE SETTINGS
@@ -162,115 +140,11 @@ public class V2TeleOp_Red extends LinearOpMode {
     private boolean previousGamepad2LeftTrigger = false;
 
     // =========================================================
-    // FLYWHEEL PIDF CONTROLLER
+    // FLYWHEEL VELOCITY CONTROLLER
     // =========================================================
 
-    private double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
     private void updateFlywheelController() {
-
-        long now = System.nanoTime();
-
-        if (previousFlywheelLoopNs != 0) {
-
-            flywheelLoopDt = clamp(
-                    (now - previousFlywheelLoopNs) / 1e9,
-                    0.002,
-                    0.100
-            );
-        }
-
-        previousFlywheelLoopNs = now;
-
-        // Read encoder velocity.
-        flywheelRawTPS = flywheel.getVelocity();
-
-        // Initialize velocity filter.
-        if (!flywheelFilterInitialized) {
-
-            flywheelFilteredTPS = flywheelRawTPS;
-            previousFlywheelFilteredTPS = flywheelRawTPS;
-
-            flywheelFilterInitialized = true;
-
-        } else {
-
-            double alpha = flywheelLoopDt
-                    / (VELOCITY_FILTER_TAU_SEC + flywheelLoopDt);
-
-            flywheelFilteredTPS += alpha
-                    * (flywheelRawTPS - flywheelFilteredTPS);
-        }
-
-        double errorTPS =
-                FLYWHEEL_TARGET_TPS - flywheelFilteredTPS;
-
-        // PIDF calculations.
-        flywheelPOutput = FLYWHEEL_P * errorTPS;
-
-        flywheelFOutput =
-                FLYWHEEL_F * FLYWHEEL_TARGET_TPS;
-
-        double candidateIntegral =
-                flywheelIntegralError + errorTPS * flywheelLoopDt;
-
-        double candidateIOutput =
-                clamp(
-                        FLYWHEEL_I * candidateIntegral,
-                        -0.20,
-                        0.20
-                );
-
-        double candidateDOutput =
-                -FLYWHEEL_D
-                        * (flywheelFilteredTPS
-                        - previousFlywheelFilteredTPS)
-                        / flywheelLoopDt;
-
-        double candidateTotal =
-                flywheelFOutput
-                        + flywheelPOutput
-                        + candidateIOutput
-                        + candidateDOutput;
-
-        // Conditional integration prevents integral windup.
-        if ((candidateTotal >= 0
-                && candidateTotal <= MAX_FLYWHEEL_POWER)
-                || (candidateTotal > MAX_FLYWHEEL_POWER
-                && errorTPS < 0)
-                || (candidateTotal < 0
-                && errorTPS > 0)) {
-
-            flywheelIntegralError = candidateIntegral;
-        }
-
-        flywheelIOutput =
-                clamp(
-                        FLYWHEEL_I * flywheelIntegralError,
-                        -0.20,
-                        0.20
-                );
-
-        flywheelDOutput = candidateDOutput;
-
-        flywheelRequestedPower =
-                flywheelFOutput
-                        + flywheelPOutput
-                        + flywheelIOutput
-                        + flywheelDOutput;
-
-        flywheelAppliedPower =
-                clamp(
-                        flywheelRequestedPower,
-                        0.0,
-                        MAX_FLYWHEEL_POWER
-                );
-
-        flywheel.setPower(flywheelAppliedPower);
-
-        previousFlywheelFilteredTPS = flywheelFilteredTPS;
+        flywheel.setVelocity(FLYWHEEL_TARGET_TPS);
     }
 
     // =========================================================
@@ -524,8 +398,18 @@ public class V2TeleOp_Red extends LinearOpMode {
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         booster.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        // Custom Java PIDF requires RUN_WITHOUT_ENCODER.
-        flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        // Use the SDK velocity controller with the tuned PIDF values.
+        flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        flywheel.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER,
+                new PIDFCoefficients(
+                        FLYWHEEL_P,
+                        FLYWHEEL_I,
+                        FLYWHEEL_D,
+                        FLYWHEEL_F
+                )
+        );
 
         flywheel.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.FLOAT
@@ -756,13 +640,12 @@ public class V2TeleOp_Red extends LinearOpMode {
             booster.setPower(boosterPower);
 
             // =================================================
-            // CUSTOM FLYWHEEL PIDF
+            // FLYWHEEL PIDF VELOCITY CONTROL
             // =================================================
 
             updateFlywheelController();
 
-            double flywheelCurrentTPS =
-                    flywheelFilteredTPS;
+            double flywheelCurrentTPS = flywheel.getVelocity();
 
             double flywheelCurrentRPM =
                     flywheelCurrentTPS
@@ -947,6 +830,11 @@ public class V2TeleOp_Red extends LinearOpMode {
             telemetry.addLine("===== FLYWHEEL PIDF =====");
 
             telemetry.addData(
+                    "Controller",
+                    "SDK RUN_USING_ENCODER"
+            );
+
+            telemetry.addData(
                     "Target RPM",
                     "%.1f",
                     FLYWHEEL_TARGET_RPM
@@ -980,36 +868,6 @@ public class V2TeleOp_Red extends LinearOpMode {
             telemetry.addData("I", FLYWHEEL_I);
             telemetry.addData("D", FLYWHEEL_D);
             telemetry.addData("F", FLYWHEEL_F);
-
-            telemetry.addData(
-                    "Flywheel Output",
-                    "%.3f / %.2f max",
-                    flywheelAppliedPower,
-                    MAX_FLYWHEEL_POWER
-            );
-
-            telemetry.addData(
-                    "PIDF Contributions",
-                    "P %.3f | I %.3f | D %.3f | F %.3f",
-                    flywheelPOutput,
-                    flywheelIOutput,
-                    flywheelDOutput,
-                    flywheelFOutput
-            );
-
-            telemetry.addData(
-                    "Raw RPM",
-                    "%.1f",
-                    flywheelRawTPS
-                            * 60.0
-                            / FLYWHEEL_TICKS_PER_REV
-            );
-
-            telemetry.addData(
-                    "Loop Time",
-                    "%.1f ms",
-                    flywheelLoopDt * 1000.0
-            );
 
             telemetry.addLine("===== TURRET =====");
 
