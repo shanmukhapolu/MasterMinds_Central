@@ -80,7 +80,7 @@ public class V1TeleOpAutoAim extends LinearOpMode {
     private static final double AUTO_AIM_MAX_POWER = 0.25;
 
     // Change to -1.0 if turret moves in the wrong direction.
-    private static final double AUTO_AIM_DIRECTION = 1.0;
+    private static final double AUTO_AIM_DIRECTION = -1.0;
 
     // ==============================
     // PINPOINT

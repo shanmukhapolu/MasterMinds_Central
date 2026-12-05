@@ -64,8 +64,8 @@ public class Constants {
                 );
 
                 // Pod offsets (inches)
-                c.xPodOffset.set(6.1);
-                c.yPodOffset.set(-5.75);
+                c.xPodOffset.set(6.1023622);
+                c.yPodOffset.set(-5.59055118);
 
                 // Encoder directions
                 c.xPodDirection.set(

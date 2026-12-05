@@ -35,7 +35,7 @@ import java.util.List;
  * transformed into that coordinate system before any aiming calculations are performed.
  */
 @TeleOp(name = "GetAmazedAutoAim", group = "Competition")
-public class LimelightV1TeleOp extends LinearOpMode {
+public class AdvancedAutoAim extends LinearOpMode {
 
     // ---------------------------------------------------------------------
     // HARDWARE
