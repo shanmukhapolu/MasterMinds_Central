@@ -919,8 +919,8 @@ public class V2TeleOp_Red extends LinearOpMode {
 
             telemetry.addData(
                     "Selected Hive",
-                    selectedHive == 1 ? "HIVE 1 (42-45)"
-                            : selectedHive == 2 ? "HIVE 2 (38-41)"
+                    selectedHive == 1 ? "HIVE 1 (30-33)"
+                            : selectedHive == 2 ? "HIVE 2 (34-37)"
                               : "NONE"
             );
 
