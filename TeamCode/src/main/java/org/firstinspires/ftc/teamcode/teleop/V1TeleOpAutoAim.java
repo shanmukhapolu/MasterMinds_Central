@@ -16,9 +16,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 import java.util.List;
-
-@TeleOp(name = "V1TeleOp_AutoAim", group = "Competition")
 @Disabled
+@TeleOp(name = "V1TeleOp_AutoAim", group = "Competition")
 public class V1TeleOpAutoAim extends LinearOpMode {
 
     // ==============================

@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
+@Disabled
 @TeleOp(name = "Mecanum Drive Field-Centric", group = "TeleOp")
 public class MecanumDriveFC extends LinearOpMode {
 

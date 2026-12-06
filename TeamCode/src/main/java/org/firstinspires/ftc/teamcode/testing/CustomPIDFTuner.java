@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.testing;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
@@ -19,6 +20,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
  * - Starting gains are conservative estimates and must be tuned on the robot.
  * - The advisor is a heuristic diagnostic aid, not an automatic tuner.
  */
+@Disabled
 @TeleOp(name = "Custom Flywheel PIDF Tuner", group = "Testing")
 public class CustomPIDFTuner extends OpMode {
 

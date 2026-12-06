@@ -38,6 +38,7 @@ import java.util.List;
  *
  * Blue HIVE target = (83.5, 83.85, 49.76)
  */
+@Disabled
 @TeleOp(name = "GetAmazedAutoAim", group = "Competition")
 public class AdvancedAutoAim extends LinearOpMode {
 

@@ -7,6 +7,7 @@ import com.pedropathing.math.Pose;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -24,6 +25,8 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
  *
  * This OpMode does not look up or use a Limelight.
  */
+
+@Disabled
 @TeleOp(name = "Advanced: C270 Auto Aim", group = "Competition")
 public class AdvancedTeleOp extends LinearOpMode {
     private Follower follower;

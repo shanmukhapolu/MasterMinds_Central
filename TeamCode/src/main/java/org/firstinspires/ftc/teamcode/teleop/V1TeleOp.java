@@ -9,9 +9,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-
-@TeleOp(name = "V1TeleOp", group = "Competition")
 @Disabled
+@TeleOp(name = "V1TeleOp", group = "Competition")
 public class V1TeleOp extends LinearOpMode {
 
     // ==============================

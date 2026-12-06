@@ -15,9 +15,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 import java.util.List;
-
-@TeleOp(name = "BLUE BioBuzz Dec 6 Teleop", group = "Competition")
 @Disabled
+@TeleOp(name = "BLUE BioBuzz Dec 6 Teleop", group = "Competition")
 public class V2TeleOp_Blue extends LinearOpMode {
 
     // =========================================================

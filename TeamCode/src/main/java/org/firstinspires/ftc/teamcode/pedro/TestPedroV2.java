@@ -11,6 +11,7 @@ import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -37,6 +38,8 @@ import java.util.List;
  * - Verify turret aim direction, flower positions, and shooter tuning on blocks
  *   before attempting a complete autonomous run.
  */
+
+@Disabled
 @Autonomous(name = "TestPedroV2 - Blue Full Auto", group = "Pedro Pathing")
 public class TestPedroV2 extends LinearOpMode {
 

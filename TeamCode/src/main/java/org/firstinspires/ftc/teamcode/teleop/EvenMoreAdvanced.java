@@ -47,6 +47,7 @@ import java.util.List;
  * Audience Blue HIVE target = (83.5, 57.65, 49.76)
  * Scoring Blue HIVE target  = (83.5, 83.85, 49.76)
  */
+@Disabled
 @TeleOp(name = "GetAmazedAutoAim 2.0", group = "Competition")
 public class EvenMoreAdvanced extends LinearOpMode {
 
