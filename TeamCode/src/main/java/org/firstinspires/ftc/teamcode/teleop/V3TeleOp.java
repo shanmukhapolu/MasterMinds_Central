@@ -248,7 +248,7 @@ public class V3TeleOp extends LinearOpMode {
     private static final double FLOWER_UP_POSITION=0.6, FLOWER_DOWN_POSITION=0.2;
     private double flowerPosition=FLOWER_UP_POSITION;
     private boolean previousRightBumper=false;
-    private static final double TURRET_POWER=0.35, TURRET_DEADZONE=0.05;
+    private static final double TURRET_POWER=0.35, TURRET_HOLD_POWER=0.5, TURRET_DEADZONE=0.05;
     private static final double BOOSTER_FORWARD_POWER=1.0, BOOSTER_IDLE_REVERSE_POWER=-0.1;
     private double flywheelCurrentRPM, flywheelCurrentTPS, flywheelErrorTPS, turretInput, turretManualPower;
     private String allianceSelectionStatus="WAITING FOR ALLIANCE";
