@@ -197,7 +197,8 @@ public class V3TeleOp extends LinearOpMode {
             38, 39, 40, 41
     };
 
-    private static final int[] SCORING_CLUSTER_IDS={42,43,44,45};    private static final int[] RED_AUDIENCE_CLUSTER_IDS={30,31,32,33};
+    private static final int[] SCORING_CLUSTER_IDS={42,43,44,45};
+    private static final int[] RED_AUDIENCE_CLUSTER_IDS={30,31,32,33};
     private static final int[] RED_SCORING_CLUSTER_IDS={34,35,36,37};
 
     private static final boolean CAMERA_ON_TURRET = true;
@@ -397,6 +398,7 @@ public class V3TeleOp extends LinearOpMode {
                     ? "30-33 AUDIENCE"
                     : "34-37 SCORING";
         }
+
         return isAudienceSide()
                 ? "38-41 AUDIENCE"
                 : "42-45 SCORING";
@@ -596,6 +598,7 @@ public class V3TeleOp extends LinearOpMode {
         }
 
         previousGamepad1LeftTrigger = gamepad1LeftTrigger;
+
         boolean gamepad2LeftTrigger = gamepad2.left_trigger > 0.5;
 
         if (gamepad2LeftTrigger && !previousGamepad2LeftTrigger) {
@@ -794,6 +797,7 @@ public class V3TeleOp extends LinearOpMode {
         configureLimelight();
 
         flower.setPosition(flowerPosition);
+
         telemetry.addLine("V3TeleOp initialized");
         telemetry.addLine("After START: Gamepad 2 X twice = BLUE; B twice = RED");
         telemetry.addLine("Drivetrain locked until alliance is confirmed.");
@@ -993,7 +997,8 @@ public class V3TeleOp extends LinearOpMode {
                         ? desiredRelativeAngle
                         : turretAngle;
 
-                turretController.reset(                        turretAngle,
+                turretController.reset(
+                        turretAngle,
                         filteredTurretVelocity
                 );
 
@@ -1193,6 +1198,7 @@ public class V3TeleOp extends LinearOpMode {
 
         intake.setDirection(DcMotor.Direction.REVERSE);
         booster.setDirection(DcMotor.Direction.FORWARD);
+
         flywheel.setDirection(DcMotor.Direction.FORWARD);
         turret.setDirection(DcMotor.Direction.FORWARD);
 
@@ -1392,6 +1398,7 @@ public class V3TeleOp extends LinearOpMode {
                         MAX_LINEAR_ACCEL_IN_PER_SEC2
                 ) - robotAy
         );
+
         robotAlpha += accelAlpha * (
                 clamp(
                         rawAlpha,
@@ -1590,6 +1597,7 @@ public class V3TeleOp extends LinearOpMode {
                             * (relativeOffset - tagOffsetDeg[i]);
                 }
             }
+
             offsetsLearned = true;
         }
 
@@ -1789,6 +1797,7 @@ public class V3TeleOp extends LinearOpMode {
 
         for (int k = 1; k < historyCount; k++) {
             int older = (newest - k + historySize) % historySize;
+
             if (historyTime[older] <= requestedTime) {
                 double span = historyTime[newer] - historyTime[older];
 
@@ -1997,7 +2006,8 @@ public class V3TeleOp extends LinearOpMode {
                 MAX_HEADING_CORRECTION_STEP_DEG
         );
 
-        localizationStatus = localizationTagCount >= 2                ? "FUSED MULTI-TAG POSE"
+        localizationStatus = localizationTagCount >= 2
+                ? "FUSED MULTI-TAG POSE"
                 : "FUSED SINGLE-TAG POSE (LOWER WEIGHT)";
     }
 
@@ -2196,7 +2206,8 @@ public class V3TeleOp extends LinearOpMode {
                 wrap360(predicted.futureHeadingDeg)
         );
 
-        telemetry.addData(                "Lookahead",
+        telemetry.addData(
+                "Lookahead",
                 "%.0f ms",
                 CONTROL_LOOKAHEAD_SEC * 1000.0
         );
@@ -2395,6 +2406,7 @@ public class V3TeleOp extends LinearOpMode {
     ) {
         return currentDeg + wrap180(targetDeg - currentDeg);
     }
+
     // ---------------------------------------------------------------------
     // PREDICTED AIM DATA
     // ---------------------------------------------------------------------
@@ -2595,3 +2607,49 @@ public class V3TeleOp extends LinearOpMode {
             }
 
             if (TURRET_KI > 0.0
+                    && Math.abs(positionError) < INTEGRAL_ZONE_DEG) {
+
+                integral += positionError * dt;
+
+                integral = clamp(
+                        integral,
+                        -INTEGRAL_MAX_ABS,
+                        INTEGRAL_MAX_ABS
+                );
+
+            } else {
+                integral = 0.0;
+            }
+
+            double accelerationFeedforward =
+                    0.85 * profileAccelerationDegPerSec2
+                            + 0.15 * clamp(
+                            goalAccelerationDegPerSec2,
+                            -MAX_ANGULAR_ACCEL_DEG_PER_SEC2,
+                            MAX_ANGULAR_ACCEL_DEG_PER_SEC2
+                    );
+
+            double output =
+                    TURRET_KP * positionError
+                            + TURRET_KI * integral
+                            + TURRET_KD * velocityError
+                            + TURRET_KV * profileVelocityDegPerSec
+                            + TURRET_KA * accelerationFeedforward;
+
+            if (TURRET_KS != 0.0
+                    && Math.abs(profileVelocityDegPerSec) > 3.0) {
+
+                output += TURRET_KS
+                        * Math.signum(profileVelocityDegPerSec);
+            }
+
+            output *= voltageCompensation;
+
+            return clamp(
+                    output,
+                    -TURRET_MAX_POWER,
+                    TURRET_MAX_POWER
+            );
+        }
+    }
+}
