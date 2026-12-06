@@ -22,7 +22,7 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;*/
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = " Red Pedropath", group = "Pedro Pathing")
+@Autonomous(name = " Red PedroPath", group = "Pedro Pathing")
 public class RedPedroPath extends OpMode {
 
     // =====================================================
