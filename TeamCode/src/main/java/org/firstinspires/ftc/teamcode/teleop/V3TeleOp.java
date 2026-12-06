@@ -27,10 +27,10 @@ import java.util.List;
  * Limelight + Pinpoint field-coordinate turret aiming.
  *
  * Aim priority:
- *   1) Fresh cluster detection from the active blue hive's Limelight tags.
+ *   1) Fresh cluster detection from the active alliance hive's Limelight tags.
  *      Audience cluster: IDs 38-41.
  *      Scoring cluster: IDs 42-45.
- *   2) Pinpoint-based aim at the selected Blue HIVE coordinate
+ *   2) Pinpoint-based aim at the selected alliance HIVE coordinate
  *      when vision is unavailable.
  *
  * Hive selection:
@@ -359,7 +359,6 @@ public class V3TeleOp extends LinearOpMode {
         intakeOn=gamepad1IntakeOn||gamepad2IntakeOn;
         if(gamepad1.left_bumper||gamepad2.left_bumper)intake.setPower(-1.0);else intake.setPower(intakeOn?1.0:0.0);
         boolean boost=gamepad1.right_trigger>0.5||gamepad2.right_trigger>0.5;booster.setPower(boost?BOOSTER_FORWARD_POWER:BOOSTER_IDLE_REVERSE_POWER);
-        flywheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,new PIDFCoefficients(FLYWHEEL_P,FLYWHEEL_I,FLYWHEEL_D,FLYWHEEL_F));
         flywheel.setVelocity(FLYWHEEL_TARGET_TPS);flywheelCurrentTPS=flywheel.getVelocity();flywheelCurrentRPM=flywheelCurrentTPS*60.0/FLYWHEEL_TICKS_PER_REV;flywheelErrorTPS=FLYWHEEL_TARGET_TPS-flywheelCurrentTPS;
         boolean rb=gamepad1.right_bumper||gamepad2.right_bumper;if(rb&&!previousRightBumper){flowerPosition=flowerPosition==FLOWER_UP_POSITION?FLOWER_DOWN_POSITION:FLOWER_UP_POSITION;flower.setPosition(flowerPosition);}previousRightBumper=rb;
     }
@@ -379,7 +378,7 @@ public class V3TeleOp extends LinearOpMode {
     }
 
     // ---------------------------------------------------------------------
-    // OP MODE    // OP MODE
+    // OP MODE
     // ---------------------------------------------------------------------
         @Override
     public void runOpMode(){
