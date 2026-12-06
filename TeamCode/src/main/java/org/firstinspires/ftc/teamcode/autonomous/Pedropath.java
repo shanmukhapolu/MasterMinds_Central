@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.autonomous;
 
+import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -12,6 +13,10 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.hardware.Servo;
 import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.api.Paths.curve;
+
+
+
 /*import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;*/
@@ -42,7 +47,7 @@ public class Pedropath extends OpMode {
     private boolean shootTimerStarted = false;
     //===================================================================================
     private static final double FLYWHEEL_TICKS_PER_REV = 28.0;
-    private static final double FLYWHEEL_TARGET_RPM = 2800.0;
+    private static final double FLYWHEEL_TARGET_RPM = 2850.0;
     private static final double FLYWHEEL_TARGET_TPS =
             FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
     //==============================
@@ -87,44 +92,41 @@ public class Pedropath extends OpMode {
 
     private final PoseFactory p = PoseFactory.radians();
 
-    private final Pose startPose =
-            p.of(83.2087, 133.3977, 4.71);
 
+    private final Pose startPose = p.of(106.6546, 132.4818, 270);
+    private final Pose turnPoseFour = p.of(126.3677, 24.3643, 270);
+    private final Pose point1Control1 = p.of(129.8125, 116.2249, 0);
+    //  private final Pose startPose =
+    //    p.of(36.83, 7.84, 1.57);
 
     private final Pose turnPosStart =
-            p.of(110.4736, 96.1044, 0.0);
-
+            p.of(25.38, 46.50, 1.57);
 
     private final Pose pickUpBallsFlower =
-            p.of(125.0, 96.1044, 0.0);
-
+            p.of(10.65, 46.50, 3.14); //check these coordinates
 
     private final Pose moveToShootPoseTwo =
-            p.of(110.4736, 34.5, 0.0);
-
-
-    private final Pose moveToShootPoseTwoControl =
-            p.of(97.93,45.69,0);
-
+            p.of(26.97,106.33,1.57); //ADD CONTROL POINT HERE
 
     private final Pose shootPoseTwo =
-            p.of(78.7766, 7.84, 1.57);
-
+            p.of(54.00, 136.06, 4.7);
 
     private final Pose turnPoseTwo =
-            p.of(95.114, 23.557, 4.71);
-
+            p.of(40.50, 106.95, 1.57);
 
     private final Pose moveToFlowerTwo =
-            p.of(95.114, 14.84,4.71); //stop before going into flower two
-
+            p.of(40.50, 119.48,1.57);
 
     private final Pose pickUpBallsFlowerTwo =
-            p.of(95.114, 10.84, 4.71); //check these coordinates
+            p.of(40.50, 129, 1.57);
 
+    private final Pose startForParking =
+            p.of(8.00, 105.91, 1.57);
 
-    private final Pose turnPoseFour =
-            p.of(127.75, 28.75, 4.71); //check these coordinates
+    // private final Pose turnPoseFour =
+    // p.of(8.00, 120.00, 1.57); //only for first match
+    //private final Pose turnPoseFour =
+    // p.of(7.00, 115.91, 1.57);
 
     // =====================================================
     // STATE MACHINE
@@ -164,6 +166,8 @@ public class Pedropath extends OpMode {
         DRIVE_TURNPOSELOADING_STARTPOS,
         DRIVE_MOVETOSHOOTPOSETWO_TURNPOSEFOUR,
 
+        DRIVE_STARTFORPARKING_TURNPOSEFOUR,
+
         // Route 3
         // DRIVE_STARTPOS_TURNPOSSTART_AGAIN,
         //  DRIVE_TURNPOSSTART_STARTPOS,
@@ -177,6 +181,12 @@ public class Pedropath extends OpMode {
 
     private Path makePath(Pose start, Pose end) {
         return line(start, end)
+                .linear(start.heading(), end.heading());
+    }
+
+
+    private Path makeCurve(Pose start, Pose control, Pose end) {
+        return curve(start, control, end)
                 .linear(start.heading(), end.heading());
     }
 
@@ -201,6 +211,8 @@ public class Pedropath extends OpMode {
         final Path driveShootPoseTwoTurnPoseFour;
         final Path driveTurnPoseTwoTurnPoseFour;
         final Path driveMoveToShootPoseTwoTurnPoseFour;
+        final Path driveStartForParkingTurnPoseFour;
+        final Path driveStartPoseTurnPoseFour;
         /*final Path driveTurnPosFourLoadingZonePose;
         final Path driveLoadingZonePosePickUpBallsLoading;
         final Path drivePickUpBallsLoadingTurnPosFive;
@@ -252,6 +264,12 @@ public class Pedropath extends OpMode {
 
             driveMoveToShootPoseTwoTurnPoseFour =
                     makePath(moveToFlowerTwo, turnPoseFour);
+
+            driveStartForParkingTurnPoseFour =
+                    makePath(startForParking, turnPoseFour);
+
+            driveStartPoseTurnPoseFour =
+                    makeCurve(startPose, point1Control1, turnPoseFour);
 
             /*driveTurnPosFourLoadingZonePose =
                     makePath(turnPoseFour, loadingZonePose);
@@ -569,8 +587,6 @@ public class Pedropath extends OpMode {
 
             case SHOOT_SEQUENCE_ONE:
 
-                flower.setPosition(FLOWER_UP);
-
                 if (!shootTimerStarted) {
                     shootTimer.reset();
                     shootTimerStarted = true;
@@ -609,13 +625,13 @@ public class Pedropath extends OpMode {
             // =============================================
 
             case DRIVE_STARTPOS_TURNPOSSTART:
-                flower.setPosition(FLOWER_DOWN);
+                flower.setPosition(FLOWER_UP);
                 intake.setPower(-1.0);
 
-                if (followPath(paths.driveStartPosTurnPosStart)) {
+                if (followPath(paths.driveStartPoseTurnPoseFour)) {
 
                     setPathState(
-                            PathState.DRIVE_TURNPOSSTART_PICKUPBALLSFLOWER
+                            PathState.FINISHED
                     );
                 }
 
@@ -720,7 +736,7 @@ public class Pedropath extends OpMode {
 
                 if (followPath(paths.driveMoveToShootPoseTwoTurnPoseTwo)) {
 
-                    setPathState(PathState.DRIVE_TURNPOSETWO_TURNPOSEFOUR);
+                    setPathState(PathState.DRIVE_TURNPOSETWO_PICKUPBALLSFLOWERTWO);
                 }
 
                 break;
@@ -749,7 +765,6 @@ public class Pedropath extends OpMode {
                 }
 
                 break;
-
             case DRIVE_MOVETOSHOOTPOSETWO_TURNPOSEFOUR:
                 flower.setPosition(FLOWER_UP);
                 intake.setPower(-1.0);

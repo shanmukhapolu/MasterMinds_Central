@@ -12,6 +12,10 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.hardware.Servo;
 import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.api.Paths.curve;
+
+
+
 /*import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;*/
@@ -42,7 +46,7 @@ public class RedPedroPath extends OpMode {
     private boolean shootTimerStarted = false;
     //===================================================================================
     private static final double FLYWHEEL_TICKS_PER_REV = 28.0;
-    private static final double FLYWHEEL_TARGET_RPM = 2800.0;
+    private static final double FLYWHEEL_TARGET_RPM = 2850.0;
     private static final double FLYWHEEL_TARGET_TPS =
             FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
     //==============================
@@ -88,16 +92,16 @@ public class RedPedroPath extends OpMode {
     private final PoseFactory p = PoseFactory.radians();
 
     private final Pose startPose =
-            p.of(54.83, 7.84, 1.57);
+            p.of(36.83, 7.84, 1.57);
 
     private final Pose turnPosStart =
-            p.of(25.38, 46.50, 3.14);
+            p.of(25.38, 46.50, 1.57);
 
     private final Pose pickUpBallsFlower =
-            p.of(13.65, 46.50, 3.14); //check these coordinates
+            p.of(10.65, 46.50, 3.14); //check these coordinates
 
     private final Pose moveToShootPoseTwo =
-            p.of(26.97,106.33,3.14); //ADD CONTROL POINT HERE
+            p.of(26.97,106.33,1.57); //ADD CONTROL POINT HERE
 
     private final Pose shootPoseTwo =
             p.of(54.00, 136.06, 4.7);
@@ -106,13 +110,16 @@ public class RedPedroPath extends OpMode {
             p.of(40.50, 106.95, 1.57);
 
     private final Pose moveToFlowerTwo =
-            p.of(40.50, 123.48,1.57);
+            p.of(40.50, 119.48,1.57);
 
     private final Pose pickUpBallsFlowerTwo =
             p.of(40.50, 129, 1.57);
 
+    private final Pose startForParking =
+            p.of(8.00, 105.91, 1.57);
+
     private final Pose turnPoseFour =
-            p.of(8.00, 95.91, 1.57); //only for first match
+            p.of(8.00, 120.00, 1.57); //only for first match
     //private final Pose turnPoseFour =
            // p.of(7.00, 115.91, 1.57);
 
@@ -154,6 +161,8 @@ public class RedPedroPath extends OpMode {
         DRIVE_TURNPOSELOADING_STARTPOS,
         DRIVE_MOVETOSHOOTPOSETWO_TURNPOSEFOUR,
 
+        DRIVE_STARTFORPARKING_TURNPOSEFOUR,
+
         // Route 3
         // DRIVE_STARTPOS_TURNPOSSTART_AGAIN,
         //  DRIVE_TURNPOSSTART_STARTPOS,
@@ -191,6 +200,7 @@ public class RedPedroPath extends OpMode {
         final Path driveShootPoseTwoTurnPoseFour;
         final Path driveTurnPoseTwoTurnPoseFour;
         final Path driveMoveToShootPoseTwoTurnPoseFour;
+        final Path driveStartForParkingTurnPoseFour;
         /*final Path driveTurnPosFourLoadingZonePose;
         final Path driveLoadingZonePosePickUpBallsLoading;
         final Path drivePickUpBallsLoadingTurnPosFive;
@@ -242,6 +252,9 @@ public class RedPedroPath extends OpMode {
 
             driveMoveToShootPoseTwoTurnPoseFour =
                     makePath(moveToFlowerTwo, turnPoseFour);
+
+            driveStartForParkingTurnPoseFour =
+                    makePath(startForParking, turnPoseFour);
 
             /*driveTurnPosFourLoadingZonePose =
                     makePath(turnPoseFour, loadingZonePose);
@@ -579,7 +592,7 @@ public class RedPedroPath extends OpMode {
                         route2Used = false;
 
                         setPathState(
-                                PathState.DRIVE_STARTPOS_TURNPOSSTART
+                                PathState.DRIVE_STARTPOS_TURNPOSSTART_AGAIN
                         );
 
                     } else {
@@ -697,7 +710,7 @@ public class RedPedroPath extends OpMode {
                     if (followPath(paths.driveTurnPosStartMoveToShootPoseTwo)) {
 
                         setPathState(
-                                PathState.DRIVE_MOVETOSHOOTPOSETWO_TURNPOSETWO
+                                PathState.DRIVE_MOVETOSHOOTPOSETWO_TURNPOSEFOUR
                         );
                     }
                 }
@@ -745,7 +758,7 @@ public class RedPedroPath extends OpMode {
 
                 if (followPath(paths.driveMoveToShootPoseTwoTurnPoseFour)) {
 
-                    setPathState(PathState.DRIVE_TURNPOSETWO_TURNPOSEFOUR);
+                    setPathState(PathState.FINISHED);
                 }
 
                 break;

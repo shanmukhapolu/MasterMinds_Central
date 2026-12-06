@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
+import com.pedropathing.math.Pose;
+
 import android.util.Size;
 
 import com.pedropathing.api.PoseFactory;
