@@ -7,6 +7,7 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
@@ -62,7 +63,7 @@ public class V2TeleOp extends LinearOpMode {
 
     private Limelight3A limelight;
 
-    private static final int APRILTAG_PIPELINE = 0;
+    private static final int APRILTAG_PIPELINE = 9;
 
     private static final int[] BLUE_HIVE_1_TAGS = {
             38, 39, 40, 41
