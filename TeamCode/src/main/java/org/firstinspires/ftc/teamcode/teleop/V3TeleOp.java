@@ -514,7 +514,9 @@ public class V3TeleOp extends LinearOpMode {
                 )
         );
 
-        flywheel.setVelocity(FLYWHEEL_TARGET_TPS);
+        // Keep the flywheel stopped before START, matching V2TeleOp.
+        // updateV2Mechanisms() applies the target velocity in the active loop.
+        flywheel.setPower(0.0);
     }
 
     private void configurePinpoint() {
