@@ -45,8 +45,9 @@ import java.util.List;
  *   Center       = (70.75, 70.75)
  *   Top-right    = (141.5, 141.5)
  *
- * Audience Blue HIVE target = (83.5, 57.65, 49.76)
- * Scoring Blue HIVE target  = (83.5, 83.85, 49.76)
+ * Blue audience/scoring targets = (83.5, 57.65, 49.76) / (83.5, 83.85, 49.76)
+ * Red audience/scoring targets  = (58.0, 57.65, 49.76) / (58.0, 83.85, 49.76)
+ * Red starting heading 1.57 is interpreted as radians and converted to degrees.
  */
 @TeleOp(name = "V3 TeleOp", group = "Competition")
 public class V3TeleOp extends LinearOpMode {
