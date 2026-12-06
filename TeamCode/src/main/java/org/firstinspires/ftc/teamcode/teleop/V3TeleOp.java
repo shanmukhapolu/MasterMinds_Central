@@ -447,6 +447,10 @@ public class V3TeleOp extends LinearOpMode {
 
         pinpoint.update();
 
+        // Switch from V2's stationary encoder hold to the advanced closed-loop
+        // controller after the confirmed field pose has been initialized.
+        turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
         pedroHeadingOffsetDeg = PINPOINT_HEADING_OFFSET_DEG;
 
         // A new field pose must not inherit corrections or history from
@@ -881,7 +885,6 @@ public class V3TeleOp extends LinearOpMode {
             // is initialized from the confirmed alliance.
             if (!allianceLocked || !alliancePoseInitialized) {
                 stopDrive();
-                turret.setPower(0.0);
 
                 telemetry.addLine("Waiting for alliance confirmation");
                 telemetry.addData("Alliance", allianceSelectionStatus);
@@ -1207,7 +1210,9 @@ public class V3TeleOp extends LinearOpMode {
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        turret.setTargetPosition(turret.getCurrentPosition());
+        turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        turret.setPower(TURRET_HOLD_POWER);
 
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
