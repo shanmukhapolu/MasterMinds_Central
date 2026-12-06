@@ -316,129 +316,841 @@ public class V3TeleOp extends LinearOpMode {
     private double batteryVoltage = 12.0;
 
     // ---------------------------------------------------------------------
+    // ---------------------------------------------------------------------
     // ALLIANCE-AWARE HIVE TARGETS AND SELECTION
-    private boolean isAudienceSide(){return robotY<HIVE_SELECTION_Y_BOUNDARY;}
-    private double getSelectedTargetX(){if(selectedAlliance==Alliance.RED)return isAudienceSide()?RED_AUDIENCE_TARGET_X:RED_FIELD_TARGET_X;return isAudienceSide()?AUDIENCE_TARGET_X:FIELD_TARGET_X;}
-    private double getSelectedTargetY(){if(selectedAlliance==Alliance.RED)return isAudienceSide()?RED_AUDIENCE_TARGET_Y:RED_FIELD_TARGET_Y;return isAudienceSide()?AUDIENCE_TARGET_Y:FIELD_TARGET_Y;}
-    private double getSelectedTargetZ(){if(selectedAlliance==Alliance.RED)return isAudienceSide()?RED_AUDIENCE_TARGET_Z:RED_FIELD_TARGET_Z;return isAudienceSide()?AUDIENCE_TARGET_Z:FIELD_TARGET_Z;}
-    private String getSelectedHiveName(){return(selectedAlliance==Alliance.RED?"RED ":"BLUE ")+(isAudienceSide()?"AUDIENCE HIVE":"SCORING HIVE");}
-    private int[] getSelectedClusterIds(){if(selectedAlliance==Alliance.RED)return isAudienceSide()?RED_AUDIENCE_CLUSTER_IDS:RED_SCORING_CLUSTER_IDS;return isAudienceSide()?AUDIENCE_CLUSTER_IDS:SCORING_CLUSTER_IDS;}
-    private String getSelectedClusterName(){if(selectedAlliance==Alliance.RED)return isAudienceSide()?"30-33 AUDIENCE":"34-37 SCORING";return isAudienceSide()?"38-41 AUDIENCE":"42-45 SCORING";}
-    private double getAllianceStartX(){return selectedAlliance==Alliance.RED?RED_START_PEDRO_X:START_PEDRO_X;}
-    private double getAllianceStartY(){return selectedAlliance==Alliance.RED?RED_START_PEDRO_Y:START_PEDRO_Y;}
-    private double getAllianceStartHeadingDeg(){return selectedAlliance==Alliance.RED?RED_START_PEDRO_HEADING_DEG:START_PEDRO_HEADING_DEG;}
-    private void initializeAlliancePose(){
-        double sx=getAllianceStartX(),sy=getAllianceStartY(),sh=getAllianceStartHeadingDeg();
-        pinpoint.setPosition(new Pose2D(DistanceUnit.INCH,FIELD_CENTER-sy,sx-FIELD_CENTER,AngleUnit.DEGREES,sh-PINPOINT_HEADING_OFFSET_DEG));
-        pinpoint.update();pedroHeadingOffsetDeg=PINPOINT_HEADING_OFFSET_DEG;
-        fieldCorrectionX=fieldCorrectionY=fieldCorrectionHeadingDeg=0.0;lastLocalizationCaptureSec=Double.NEGATIVE_INFINITY;
-        historyNext=historyCount=0;motionInitialized=false;bearingFilter.reset();updateRobotPoseAndMotion(0.02,false);applyFieldCorrectionToPose();
-        double ta=readTurretAngleDeg(),tv=readTurretVelocityDegPerSec();filteredTurretVelocity=tv;turretController.reset(ta,tv);holdGoalDeg=ta;
-        alliancePoseInitialized=true;allianceSelectionStatus=selectedAlliance.name()+" POSE INITIALIZED";
+    // ---------------------------------------------------------------------
+
+    /**
+     * The same field-Y boundary is used on both alliances. The current robot
+     * position is always expressed in Pedro field coordinates.
+     */
+    private boolean isAudienceSide() {
+        return robotY < HIVE_SELECTION_Y_BOUNDARY;
     }
-    private void updateAllianceSelection(){
-        boolean xp=gamepad2.x&&!previousAllianceX,bp=gamepad2.b&&!previousAllianceB;
-        previousAllianceX=gamepad2.x;previousAllianceB=gamepad2.b;if(allianceLocked)return;
-        if(xp&&bp){candidateAlliance=Alliance.NONE;consecutiveAlliancePresses=0;allianceSelectionStatus="SIMULTANEOUS INPUT IGNORED";}
-        else if(xp||bp){Alliance pressed=xp?Alliance.BLUE:Alliance.RED;
-            if(pressed==candidateAlliance)consecutiveAlliancePresses++;else{candidateAlliance=pressed;consecutiveAlliancePresses=1;}
-            if(consecutiveAlliancePresses>=2){selectedAlliance=pressed;allianceLocked=true;lockEnabled=false;allianceSelectionStatus=selectedAlliance.name()+" SELECTED";}
-            else allianceSelectionStatus=pressed.name()+" SELECTED ONCE; PRESS AGAIN TO CONFIRM";
+
+    private double getSelectedTargetX() {
+        if (selectedAlliance == Alliance.RED) {
+            return isAudienceSide()
+                    ? RED_AUDIENCE_TARGET_X
+                    : RED_FIELD_TARGET_X;
+        }
+
+        return isAudienceSide()
+                ? AUDIENCE_TARGET_X
+                : FIELD_TARGET_X;
+    }
+
+    private double getSelectedTargetY() {
+        if (selectedAlliance == Alliance.RED) {
+            return isAudienceSide()
+                    ? RED_AUDIENCE_TARGET_Y
+                    : RED_FIELD_TARGET_Y;
+        }
+
+        return isAudienceSide()
+                ? AUDIENCE_TARGET_Y
+                : FIELD_TARGET_Y;
+    }
+
+    private double getSelectedTargetZ() {
+        if (selectedAlliance == Alliance.RED) {
+            return isAudienceSide()
+                    ? RED_AUDIENCE_TARGET_Z
+                    : RED_FIELD_TARGET_Z;
+        }
+
+        return isAudienceSide()
+                ? AUDIENCE_TARGET_Z
+                : FIELD_TARGET_Z;
+    }
+
+    private String getSelectedHiveName() {
+        String allianceName = selectedAlliance == Alliance.RED
+                ? "RED "
+                : "BLUE ";
+
+        String hiveName = isAudienceSide()
+                ? "AUDIENCE HIVE"
+                : "SCORING HIVE";
+
+        return allianceName + hiveName;
+    }
+
+    /**
+     * Returns the four AprilTags belonging to the currently selected hive.
+     * The ordering matches the four-element tag-offset calibration arrays.
+     */
+    private int[] getSelectedClusterIds() {
+        if (selectedAlliance == Alliance.RED) {
+            return isAudienceSide()
+                    ? RED_AUDIENCE_CLUSTER_IDS
+                    : RED_SCORING_CLUSTER_IDS;
+        }
+
+        return isAudienceSide()
+                ? AUDIENCE_CLUSTER_IDS
+                : SCORING_CLUSTER_IDS;
+    }
+
+    private String getSelectedClusterName() {
+        if (selectedAlliance == Alliance.RED) {
+            return isAudienceSide()
+                    ? "30-33 AUDIENCE"
+                    : "34-37 SCORING";
+        }
+
+        return isAudienceSide()
+                ? "38-41 AUDIENCE"
+                : "42-45 SCORING";
+    }
+
+    private double getAllianceStartX() {
+        return selectedAlliance == Alliance.RED
+                ? RED_START_PEDRO_X
+                : START_PEDRO_X;
+    }
+
+    private double getAllianceStartY() {
+        return selectedAlliance == Alliance.RED
+                ? RED_START_PEDRO_Y
+                : START_PEDRO_Y;
+    }
+
+    private double getAllianceStartHeadingDeg() {
+        return selectedAlliance == Alliance.RED
+                ? RED_START_PEDRO_HEADING_DEG
+                : START_PEDRO_HEADING_DEG;
+    }
+
+    /**
+     * Initializes Pinpoint only after the driver confirms the alliance.
+     *
+     * Pedro -> Pinpoint:
+     *   Pinpoint X = field center - Pedro Y
+     *   Pinpoint Y = Pedro X - field center
+     *   Pinpoint heading = Pedro heading - 270 degrees
+     */
+    private void initializeAlliancePose() {
+        double startX = getAllianceStartX();
+        double startY = getAllianceStartY();
+        double startHeading = getAllianceStartHeadingDeg();
+
+        pinpoint.setPosition(
+                new Pose2D(
+                        DistanceUnit.INCH,
+                        FIELD_CENTER - startY,
+                        startX - FIELD_CENTER,
+                        AngleUnit.DEGREES,
+                        startHeading - PINPOINT_HEADING_OFFSET_DEG
+                )
+        );
+
+        pinpoint.update();
+
+        pedroHeadingOffsetDeg = PINPOINT_HEADING_OFFSET_DEG;
+
+        // A new field pose must not inherit corrections or history from
+        // before the alliance was confirmed.
+        fieldCorrectionX = 0.0;
+        fieldCorrectionY = 0.0;
+        fieldCorrectionHeadingDeg = 0.0;
+
+        lastLocalizationCaptureSec = Double.NEGATIVE_INFINITY;
+        historyNext = 0;
+        historyCount = 0;
+        motionInitialized = false;
+        bearingFilter.reset();
+
+        updateRobotPoseAndMotion(0.02, false);
+        applyFieldCorrectionToPose();
+
+        double startingTurretAngle = readTurretAngleDeg();
+        double startingTurretVelocity = readTurretVelocityDegPerSec();
+
+        filteredTurretVelocity = startingTurretVelocity;
+        turretController.reset(
+                startingTurretAngle,
+                startingTurretVelocity
+        );
+
+        holdGoalDeg = startingTurretAngle;
+        alliancePoseInitialized = true;
+        allianceSelectionStatus = selectedAlliance.name()
+                + " POSE INITIALIZED";
+    }
+
+    /**
+     * V2 alliance selection: the same alliance button must be pressed twice.
+     * Pressing X and B together cancels the current selection attempt.
+     */
+    private void updateAllianceSelection() {
+        boolean bluePressed = gamepad2.x && !previousAllianceX;
+        boolean redPressed = gamepad2.b && !previousAllianceB;
+
+        previousAllianceX = gamepad2.x;
+        previousAllianceB = gamepad2.b;
+
+        if (allianceLocked) {
+            return;
+        }
+
+        if (bluePressed && redPressed) {
+            candidateAlliance = Alliance.NONE;
+            consecutiveAlliancePresses = 0;
+            allianceSelectionStatus = "SIMULTANEOUS INPUT IGNORED";
+            return;
+        }
+
+        if (!bluePressed && !redPressed) {
+            return;
+        }
+
+        Alliance pressedAlliance = bluePressed
+                ? Alliance.BLUE
+                : Alliance.RED;
+
+        if (pressedAlliance == candidateAlliance) {
+            consecutiveAlliancePresses++;
+        } else {
+            candidateAlliance = pressedAlliance;
+            consecutiveAlliancePresses = 1;
+        }
+
+        if (consecutiveAlliancePresses >= 2) {
+            selectedAlliance = pressedAlliance;
+            allianceLocked = true;
+            lockEnabled = false;
+
+            allianceSelectionStatus = selectedAlliance.name()
+                    + " SELECTED";
+        } else {
+            allianceSelectionStatus = pressedAlliance.name()
+                    + " SELECTED ONCE; PRESS AGAIN TO CONFIRM";
         }
     }
-    private void stopDrive(){frontLeft.setPower(0);frontRight.setPower(0);backLeft.setPower(0);backRight.setPower(0);}
-    private void driveFieldCentric(){
-        double h=Math.toRadians(robotHeading),y=-gamepad1.right_stick_y,x=gamepad1.right_stick_x,rx=gamepad1.left_stick_x;
-        double rotX=x*Math.cos(h)+y*Math.sin(h),rotY=-x*Math.sin(h)+y*Math.cos(h),d=Math.max(Math.abs(rotY)+Math.abs(rotX)+Math.abs(rx),1.0);
-        frontLeft.setPower((rotY+rotX+rx)/d);backLeft.setPower((rotY-rotX+rx)/d);
-        frontRight.setPower((rotY-rotX-rx)/d);backRight.setPower((rotY+rotX-rx)/d);
+
+    // ---------------------------------------------------------------------
+    // V2 FIELD-CENTRIC DRIVETRAIN
+    // ---------------------------------------------------------------------
+
+    private void stopDrive() {
+        frontLeft.setPower(0.0);
+        frontRight.setPower(0.0);
+        backLeft.setPower(0.0);
+        backRight.setPower(0.0);
     }
-    private void updateV2Mechanisms(){
-        boolean g1=gamepad1.left_trigger>0.5;if(g1&&!previousGamepad1LeftTrigger)gamepad1IntakeOn=!gamepad1IntakeOn;previousGamepad1LeftTrigger=g1;
-        boolean g2=gamepad2.left_trigger>0.5;if(g2&&!previousGamepad2LeftTrigger)gamepad2IntakeOn=!gamepad2IntakeOn;previousGamepad2LeftTrigger=g2;
-        intakeOn=gamepad1IntakeOn||gamepad2IntakeOn;
-        if(gamepad1.left_bumper||gamepad2.left_bumper)intake.setPower(-1.0);else intake.setPower(intakeOn?1.0:0.0);
-        boolean boost=gamepad1.right_trigger>0.5||gamepad2.right_trigger>0.5;booster.setPower(boost?BOOSTER_FORWARD_POWER:BOOSTER_IDLE_REVERSE_POWER);
-        flywheel.setVelocity(FLYWHEEL_TARGET_TPS);flywheelCurrentTPS=flywheel.getVelocity();flywheelCurrentRPM=flywheelCurrentTPS*60.0/FLYWHEEL_TICKS_PER_REV;flywheelErrorTPS=FLYWHEEL_TARGET_TPS-flywheelCurrentTPS;
-        boolean rb=gamepad1.right_bumper||gamepad2.right_bumper;if(rb&&!previousRightBumper){flowerPosition=flowerPosition==FLOWER_UP_POSITION?FLOWER_DOWN_POSITION:FLOWER_UP_POSITION;flower.setPosition(flowerPosition);}previousRightBumper=rb;
+
+    private void driveFieldCentric() {
+        double headingRadians = Math.toRadians(robotHeading);
+
+        double y = -gamepad1.right_stick_y;
+        double x = gamepad1.right_stick_x;
+        double rx = gamepad1.left_stick_x;
+
+        double rotX = x * Math.cos(headingRadians)
+                + y * Math.sin(headingRadians);
+
+        double rotY = -x * Math.sin(headingRadians)
+                + y * Math.cos(headingRadians);
+
+        double denominator = Math.max(
+                Math.abs(rotY)
+                        + Math.abs(rotX)
+                        + Math.abs(rx),
+                1.0
+        );
+
+        double frontLeftPower =
+                (rotY + rotX + rx) / denominator;
+
+        double backLeftPower =
+                (rotY - rotX + rx) / denominator;
+
+        double frontRightPower =
+                (rotY - rotX - rx) / denominator;
+
+        double backRightPower =
+                (rotY + rotX - rx) / denominator;
+
+        frontLeft.setPower(frontLeftPower);
+        backLeft.setPower(backLeftPower);
+        frontRight.setPower(frontRightPower);
+        backRight.setPower(backRightPower);
     }
-    private void reportV2Telemetry(double heading,double rotX,double rotY,double turretAngle,double turretVelocity,double goal,double power,String status){
-        int ticks=turret.getCurrentPosition();double motorRot=ticks/MOTOR_TICKS_PER_REV,turretRot=ticks/TURRET_TICKS_PER_REV*TURRET_ANGLE_SIGN;
-        double deg=turretRot*360.0,th=((deg%360.0)+360.0)%360.0,motorRPM=turret.getVelocity()*60.0/MOTOR_TICKS_PER_REV,turretRPM=motorRPM/TURRET_GEAR_RATIO*TURRET_ANGLE_SIGN;
-        telemetry.addLine("===== V2 FIELD-CENTRIC DRIVE =====");telemetry.addData("Drive Mode","FIELD CENTRIC");telemetry.addData("Pedro Field Heading","%.2f degrees",heading);telemetry.addData("Field X / Y","%.2f / %.2f",rotX,rotY);
-        telemetry.addLine("===== V2 MECHANISMS =====");telemetry.addData("Gamepad 1 Intake",gamepad1IntakeOn?"ON":"OFF");telemetry.addData("Gamepad 2 Intake",gamepad2IntakeOn?"ON":"OFF");telemetry.addData("Intake",intakeOn?"ON":"OFF");
-        telemetry.addData("Intake Reverse",gamepad1.left_bumper||gamepad2.left_bumper);telemetry.addData("Booster",gamepad1.right_trigger>0.5||gamepad2.right_trigger>0.5?"FORWARD":"IDLE REVERSE");telemetry.addData("Booster Power","%.2f",booster.getPower());
-        telemetry.addLine("===== V2 FLYWHEEL PIDF =====");telemetry.addData("Controller","SDK RUN_USING_ENCODER");telemetry.addData("Target RPM","%.1f",FLYWHEEL_TARGET_RPM);telemetry.addData("Current RPM","%.1f",flywheelCurrentRPM);
-        telemetry.addData("Target TPS","%.2f",FLYWHEEL_TARGET_TPS);telemetry.addData("Current TPS","%.2f",flywheelCurrentTPS);telemetry.addData("Error TPS","%.2f",flywheelErrorTPS);telemetry.addData("P / I / D / F","%.2f / %.2f / %.2f / %.2f",FLYWHEEL_P,FLYWHEEL_I,FLYWHEEL_D,FLYWHEEL_F);
-        telemetry.addLine("===== V2 TURRET =====");telemetry.addData("Turret Status",status);telemetry.addData("Auto Aim Enabled",lockEnabled);telemetry.addData("Turret Input","%.2f",turretInput);telemetry.addData("Turret Manual Power","%.3f",turretManualPower);telemetry.addData("Turret Hold Goal","%.2f",goal);
-        telemetry.addData("Turret Angle / Velocity","%.2f / %.2f",turretAngle,turretVelocity);telemetry.addData("Encoder Ticks",ticks);telemetry.addData("Motor Rotations","%.3f",motorRot);telemetry.addData("Turret Rotations","%.3f",turretRot);telemetry.addData("Total Turret Degrees","%.2f",deg);telemetry.addData("Turret Heading","%.2f",th);
-        telemetry.addData("Motor RPM","%.2f",motorRPM);telemetry.addData("Turret RPM","%.2f",turretRPM);telemetry.addData("Turret Degrees/Second","%.2f",turretRPM*6.0);telemetry.addData("Ticks/Revolution","%.2f",TURRET_TICKS_PER_REV);
-        telemetry.addLine("===== V2 FLOWER SERVO =====");telemetry.addData("Flower State",flowerPosition==FLOWER_UP_POSITION?"UP":"DOWN");telemetry.addData("Flower Position","%.2f",flowerPosition);telemetry.addData("Flower Control","Gamepad 1/2 RB: Toggle");
-        telemetry.addLine("===== V2 ALLIANCE SELECTION =====");telemetry.addData("Alliance",allianceLocked?selectedAlliance.name():"NOT LOCKED");telemetry.addData("Alliance Status",allianceSelectionStatus);telemetry.addData("Alliance Controls","Gamepad 2 X twice = BLUE; B twice = RED");telemetry.update();
+
+    // ---------------------------------------------------------------------
+    // V2 MECHANISMS
+    // ---------------------------------------------------------------------
+
+    private void updateV2Mechanisms() {
+        // Intake toggles independently on either gamepad's left trigger.
+        boolean gamepad1LeftTrigger = gamepad1.left_trigger > 0.5;
+
+        if (gamepad1LeftTrigger && !previousGamepad1LeftTrigger) {
+            gamepad1IntakeOn = !gamepad1IntakeOn;
+        }
+
+        previousGamepad1LeftTrigger = gamepad1LeftTrigger;
+
+        boolean gamepad2LeftTrigger = gamepad2.left_trigger > 0.5;
+
+        if (gamepad2LeftTrigger && !previousGamepad2LeftTrigger) {
+            gamepad2IntakeOn = !gamepad2IntakeOn;
+        }
+
+        previousGamepad2LeftTrigger = gamepad2LeftTrigger;
+
+        intakeOn = gamepad1IntakeOn || gamepad2IntakeOn;
+
+        // Either left bumper reverses the intake and takes priority over ON.
+        boolean intakeReverse = gamepad1.left_bumper
+                || gamepad2.left_bumper;
+
+        if (intakeReverse) {
+            intake.setPower(-1.0);
+        } else if (intakeOn) {
+            intake.setPower(1.0);
+        } else {
+            intake.setPower(0.0);
+        }
+
+        // Either right trigger runs the booster. Otherwise retain V2's
+        // small reverse idle power.
+        boolean boosterOn = gamepad1.right_trigger > 0.5
+                || gamepad2.right_trigger > 0.5;
+
+        double boosterPower = boosterOn
+                ? BOOSTER_FORWARD_POWER
+                : BOOSTER_IDLE_REVERSE_POWER;
+
+        booster.setPower(boosterPower);
+
+        // V2's SDK velocity controller and tuned PIDF values.
+        flywheel.setVelocity(FLYWHEEL_TARGET_TPS);
+
+        flywheelCurrentTPS = flywheel.getVelocity();
+        flywheelCurrentRPM = flywheelCurrentTPS
+                * 60.0 / FLYWHEEL_TICKS_PER_REV;
+
+        flywheelErrorTPS = FLYWHEEL_TARGET_TPS
+                - flywheelCurrentTPS;
+
+        // Either right bumper toggles the flower servo.
+        boolean rightBumperPressed = gamepad1.right_bumper
+                || gamepad2.right_bumper;
+
+        if (rightBumperPressed && !previousRightBumper) {
+            if (flowerPosition == FLOWER_UP_POSITION) {
+                flowerPosition = FLOWER_DOWN_POSITION;
+            } else {
+                flowerPosition = FLOWER_UP_POSITION;
+            }
+
+            flower.setPosition(flowerPosition);
+        }
+
+        previousRightBumper = rightBumperPressed;
+    }
+
+    // ---------------------------------------------------------------------
+    // V2 TELEMETRY: DRIVE, MECHANISMS, TURRET ENCODERS, FLOWER, ALLIANCE
+    // ---------------------------------------------------------------------
+
+    private void reportV2Telemetry(
+            double heading,
+            double rotX,
+            double rotY,
+            double turretAngle,
+            double turretVelocity,
+            double goal,
+            double power,
+            String status
+    ) {
+        int turretTicks = turret.getCurrentPosition();
+
+        double motorRotations = turretTicks / MOTOR_TICKS_PER_REV;
+
+        double turretRotations = turretTicks
+                / TURRET_TICKS_PER_REV
+                * TURRET_ANGLE_SIGN;
+
+        double turretDegrees = turretRotations * 360.0;
+
+        double turretHeading = ((turretDegrees % 360.0) + 360.0)
+                % 360.0;
+
+        double motorRPM = turret.getVelocity()
+                * 60.0 / MOTOR_TICKS_PER_REV;
+
+        double turretRPM = motorRPM
+                / TURRET_GEAR_RATIO
+                * TURRET_ANGLE_SIGN;
+
+        double turretDegreesPerSecond = turretRPM * 6.0;
+
+        telemetry.addLine("===== V2 FIELD-CENTRIC DRIVE =====");
+        telemetry.addData("Drive Mode", "FIELD CENTRIC");
+        telemetry.addData("Pedro Field Heading", "%.2f degrees", heading);
+        telemetry.addData("Field X", "%.2f", rotX);
+        telemetry.addData("Field Y", "%.2f", rotY);
+
+        telemetry.addLine("===== V2 MECHANISMS =====");
+        telemetry.addData("Gamepad 1 Intake",
+                gamepad1IntakeOn ? "ON" : "OFF");
+        telemetry.addData("Gamepad 2 Intake",
+                gamepad2IntakeOn ? "ON" : "OFF");
+        telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
+        telemetry.addData("Intake Reverse",
+                gamepad1.left_bumper || gamepad2.left_bumper);
+
+        telemetry.addData("Booster",
+                gamepad1.right_trigger > 0.5
+                        || gamepad2.right_trigger > 0.5
+                        ? "FORWARD"
+                        : "IDLE REVERSE");
+        telemetry.addData("Booster Power", "%.2f", booster.getPower());
+
+        telemetry.addLine("===== V2 FLYWHEEL PIDF =====");
+        telemetry.addData("Controller", "SDK RUN_USING_ENCODER");
+        telemetry.addData("Target RPM", "%.1f", FLYWHEEL_TARGET_RPM);
+        telemetry.addData("Current RPM", "%.1f", flywheelCurrentRPM);
+        telemetry.addData("Target TPS", "%.2f", FLYWHEEL_TARGET_TPS);
+        telemetry.addData("Current TPS", "%.2f", flywheelCurrentTPS);
+        telemetry.addData("Error TPS", "%.2f", flywheelErrorTPS);
+        telemetry.addData(
+                "P / I / D / F",
+                "%.2f / %.2f / %.2f / %.2f",
+                FLYWHEEL_P,
+                FLYWHEEL_I,
+                FLYWHEEL_D,
+                FLYWHEEL_F
+        );
+
+        telemetry.addLine("===== V2 TURRET =====");
+        telemetry.addData("Turret Status", status);
+        telemetry.addData("Auto Aim Enabled", lockEnabled);
+        telemetry.addData("Turret Input", "%.2f", turretInput);
+        telemetry.addData("Turret Manual Power", "%.3f", turretManualPower);
+        telemetry.addData("Turret Hold Goal", "%.2f", goal);
+        telemetry.addData(
+                "Turret Angle / Velocity",
+                "%.2f / %.2f",
+                turretAngle,
+                turretVelocity
+        );
+        telemetry.addData("Encoder Ticks", turretTicks);
+        telemetry.addData("Motor Rotations", "%.3f", motorRotations);
+        telemetry.addData("Turret Rotations", "%.3f", turretRotations);
+        telemetry.addData("Total Turret Degrees", "%.2f", turretDegrees);
+        telemetry.addData("Turret Heading", "%.2f", turretHeading);
+        telemetry.addData("Motor RPM", "%.2f", motorRPM);
+        telemetry.addData("Turret RPM", "%.2f", turretRPM);
+        telemetry.addData(
+                "Turret Degrees/Second",
+                "%.2f",
+                turretDegreesPerSecond
+        );
+        telemetry.addData(
+                "Ticks/Revolution",
+                "%.2f",
+                TURRET_TICKS_PER_REV
+        );
+
+        telemetry.addLine("===== V2 FLOWER SERVO =====");
+        telemetry.addData(
+                "Flower State",
+                flowerPosition == FLOWER_UP_POSITION ? "UP" : "DOWN"
+        );
+        telemetry.addData("Flower Position", "%.2f", flowerPosition);
+        telemetry.addData("Flower Control", "Gamepad 1/2 RB: Toggle");
+
+        telemetry.addLine("===== V2 ALLIANCE SELECTION =====");
+        telemetry.addData(
+                "Alliance",
+                allianceLocked ? selectedAlliance.name() : "NOT LOCKED"
+        );
+        telemetry.addData("Alliance Status", allianceSelectionStatus);
+        telemetry.addData(
+                "Alliance Controls",
+                "Gamepad 2 X twice = BLUE; B twice = RED"
+        );
+
+        telemetry.update();
     }
 
     // ---------------------------------------------------------------------
     // OP MODE
     // ---------------------------------------------------------------------
-        @Override
-    public void runOpMode(){
-        mapHardware();configureMotors();configurePinpoint();configureLimelight();flower.setPosition(flowerPosition);
-        telemetry.addLine("V3TeleOp initialized");telemetry.addLine("After START: Gamepad 2 X twice = BLUE; B twice = RED");
-        telemetry.addLine("Drivetrain locked until alliance is confirmed.");telemetry.addLine("Gamepad 2 Y toggles predictive auto aim; left stick X manually aims when OFF.");
-        telemetry.addLine("Gamepad 1 X resets heading only when physically facing selected alliance start heading.");
-        telemetry.addData("Blue start","(%.2f, %.2f, %.2f deg)",START_PEDRO_X,START_PEDRO_Y,START_PEDRO_HEADING_DEG);
-        telemetry.addData("Red start","(%.2f, %.2f, %.2f deg)",RED_START_PEDRO_X,RED_START_PEDRO_Y,RED_START_PEDRO_HEADING_DEG);
-        telemetry.addData("Blue scoring/audience","(%.2f, %.2f, %.2f) / (%.2f, %.2f, %.2f)",FIELD_TARGET_X,FIELD_TARGET_Y,FIELD_TARGET_Z,AUDIENCE_TARGET_X,AUDIENCE_TARGET_Y,AUDIENCE_TARGET_Z);
-        telemetry.addData("Red scoring/audience","(%.2f, %.2f, %.2f) / (%.2f, %.2f, %.2f)",RED_FIELD_TARGET_X,RED_FIELD_TARGET_Y,RED_FIELD_TARGET_Z,RED_AUDIENCE_TARGET_X,RED_AUDIENCE_TARGET_Y,RED_AUDIENCE_TARGET_Z);
-        telemetry.addData("Hive Y boundary",HIVE_SELECTION_Y_BOUNDARY);telemetry.addData("Limelight pipeline",LIMELIGHT_PIPELINE);telemetry.update();
-        waitForStart();if(isStopRequested()){stopAll();return;}
-        long lastLoopNanos=System.nanoTime();lastTelemetryNanos=lastLoopNanos;
-        while(opModeIsActive()){
-            long nowNanos=System.nanoTime();double nowSec=nowNanos*1e-9,dt=clamp((nowNanos-lastLoopNanos)*1e-9,0.003,0.05);lastLoopNanos=nowNanos;loopHz=1.0/dt;
-            pinpoint.update();updateAllianceSelection();
-            if(allianceLocked&&!alliancePoseInitialized){initializeAlliancePose();lastLoopNanos=System.nanoTime();nowNanos=lastLoopNanos;nowSec=nowNanos*1e-9;}
+
+    @Override
+    public void runOpMode() {
+        mapHardware();
+        configureMotors();
+        configurePinpoint();
+        configureLimelight();
+
+        flower.setPosition(flowerPosition);
+
+        telemetry.addLine("V3TeleOp initialized");
+        telemetry.addLine("After START: Gamepad 2 X twice = BLUE; B twice = RED");
+        telemetry.addLine("Drivetrain locked until alliance is confirmed.");
+        telemetry.addLine("Gamepad 2 Y toggles predictive auto aim.");
+        telemetry.addLine("Gamepad 2 Left Stick X manually controls turret when auto aim is OFF.");
+        telemetry.addLine("Gamepad 1 X resets heading while facing the selected alliance start heading.");
+
+        telemetry.addData(
+                "Blue start Pedro pose",
+                "(%.2f, %.2f, %.2f deg)",
+                START_PEDRO_X,
+                START_PEDRO_Y,
+                START_PEDRO_HEADING_DEG
+        );
+
+        telemetry.addData(
+                "Red start Pedro pose",
+                "(%.2f, %.2f, %.2f deg)",
+                RED_START_PEDRO_X,
+                RED_START_PEDRO_Y,
+                RED_START_PEDRO_HEADING_DEG
+        );
+
+        telemetry.addData(
+                "Blue scoring / audience targets",
+                "(%.2f, %.2f, %.2f) / (%.2f, %.2f, %.2f)",
+                FIELD_TARGET_X,
+                FIELD_TARGET_Y,
+                FIELD_TARGET_Z,
+                AUDIENCE_TARGET_X,
+                AUDIENCE_TARGET_Y,
+                AUDIENCE_TARGET_Z
+        );
+
+        telemetry.addData(
+                "Red scoring / audience targets",
+                "(%.2f, %.2f, %.2f) / (%.2f, %.2f, %.2f)",
+                RED_FIELD_TARGET_X,
+                RED_FIELD_TARGET_Y,
+                RED_FIELD_TARGET_Z,
+                RED_AUDIENCE_TARGET_X,
+                RED_AUDIENCE_TARGET_Y,
+                RED_AUDIENCE_TARGET_Z
+        );
+
+        telemetry.addData("Hive Y boundary", HIVE_SELECTION_Y_BOUNDARY);
+        telemetry.addData("Limelight pipeline", LIMELIGHT_PIPELINE);
+        telemetry.update();
+
+        waitForStart();
+
+        if (isStopRequested()) {
+            stopAll();
+            return;
+        }
+
+        long lastLoopNanos = System.nanoTime();
+        lastTelemetryNanos = lastLoopNanos;
+
+        while (opModeIsActive()) {
+            long nowNanos = System.nanoTime();
+            double nowSec = nowNanos * 1e-9;
+
+            double dt = clamp(
+                    (nowNanos - lastLoopNanos) * 1e-9,
+                    0.003,
+                    0.05
+            );
+
+            lastLoopNanos = nowNanos;
+            loopHz = 1.0 / dt;
+
+            // Keep Pinpoint updating while the driver confirms the alliance.
+            pinpoint.update();
+            updateAllianceSelection();
+
+            if (allianceLocked && !alliancePoseInitialized) {
+                initializeAlliancePose();
+
+                lastLoopNanos = System.nanoTime();
+                nowNanos = lastLoopNanos;
+                nowSec = nowNanos * 1e-9;
+            }
+
             updateV2Mechanisms();
-            if(!allianceLocked||!alliancePoseInitialized){
-                stopDrive();turret.setPower(0.0);telemetry.addLine("Waiting for alliance confirmation");telemetry.addData("Alliance",allianceSelectionStatus);
-                telemetry.addData("Drive","LOCKED");telemetry.addData("Flywheel RPM","%.1f",flywheelCurrentRPM);telemetry.addData("Intake",intakeOn?"ON":"OFF");telemetry.addData("Flower",flowerPosition==FLOWER_UP_POSITION?"UP":"DOWN");telemetry.update();continue;
+
+            // The drivetrain and turret stay inactive until the field pose
+            // is initialized from the confirmed alliance.
+            if (!allianceLocked || !alliancePoseInitialized) {
+                stopDrive();
+                turret.setPower(0.0);
+
+                telemetry.addLine("Waiting for alliance confirmation");
+                telemetry.addData("Alliance", allianceSelectionStatus);
+                telemetry.addData("Drive", "LOCKED");
+                telemetry.addData("Flywheel RPM", "%.1f", flywheelCurrentRPM);
+                telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
+                telemetry.addData(
+                        "Flower",
+                        flowerPosition == FLOWER_UP_POSITION ? "UP" : "DOWN"
+                );
+                telemetry.update();
+                continue;
             }
-            boolean xp=gamepad1.x;if(xp&&!previousX){pinpoint.setHeading(0.0,AngleUnit.DEGREES);pedroHeadingOffsetDeg=getAllianceStartHeadingDeg();motionInitialized=false;bearingFilter.reset();fieldCorrectionHeadingDeg=0.0;}previousX=xp;
-            pinpoint.update();updateRobotPoseAndMotion(dt,true);updateLimelightLocalization(nowSec);applyFieldCorrectionToPose();
-            double turretAngle=readTurretAngleDeg(),rawVel=readTurretVelocityDegPerSec(),va=dt/(0.018+dt);filteredTurretVelocity+=va*(rawVel-filteredTurretVelocity);
-            recordHistory(nowSec,odometryX,odometryY,odometryHeading,robotHeading,turretAngle);driveFieldCentric();
-            double visionBearing=updateClusterFieldBearing(nowSec);boolean visionValid=!Double.isNaN(visionBearing);PredictedAim predicted=predictCoordinateAim();
-            double selectedBearing=visionValid?visionBearing:predicted.fieldBearingDeg;
-            if(!bearingFilter.isInitialized())bearingFilter.reset(selectedBearing);
-            else bearingFilter.update(selectedBearing,dt,visionValid?(tagsVisible==4?BEARING_MEASUREMENT_NOISE_FULL:BEARING_MEASUREMENT_NOISE_PARTIAL):BEARING_MEASUREMENT_NOISE_COORD);
-            double filteredBearing=bearingFilter.getAngle(),desired=nearestEquivalent(filteredBearing-predicted.futureHeadingDeg,turretAngle);
-            double targetVel=visionValid?-predicted.futureOmegaDegPerSec:predicted.relativeVelocityDegPerSec;
-            double targetAcc=visionValid?-predicted.futureAlphaDegPerSec2:predicted.relativeAccelerationDegPerSec2;
-            boolean yp=gamepad2.y;if(yp&&!previousY){lockEnabled=!lockEnabled;holdGoalDeg=lockEnabled?desired:turretAngle;turretController.reset(turretAngle,filteredTurretVelocity);lastTurretPower=0.0;}previousY=yp;
-            turretInput=gamepad2.left_stick_x;String status;double goal,goalVel=0.0,goalAcc=0.0,power;
-            if(!lockEnabled&&Math.abs(turretInput)>TURRET_DEADZONE){
-                turretManualPower=-turretInput*TURRET_POWER;turret.setPower(turretManualPower);wasManual=true;holdGoalDeg=turretAngle;goal=holdGoalDeg;power=turretManualPower;status="V2 MANUAL";lastTurretPower=0.0;
-            }else{
-                turretManualPower=0.0;if(wasManual){holdGoalDeg=turretAngle;turretController.reset(turretAngle,filteredTurretVelocity);lastTurretPower=0.0;wasManual=false;}
-                if(lockEnabled){holdGoalDeg=desired;goalVel=targetVel;goalAcc=targetAcc;status=visionValid?"PREDICTIVE VISION TRACKING":"PREDICTIVE COORDINATE FALLBACK";}
-                else status="POSITION HOLD";
-                goal=holdGoalDeg;if(ENABLE_SOFT_LIMITS){goal=clamp(goal,TURRET_MIN_DEG,TURRET_MAX_DEG);holdGoalDeg=clamp(holdGoalDeg,TURRET_MIN_DEG,TURRET_MAX_DEG);}
-                if(nowNanos-lastVoltageReadNanos>=500_000_000L){batteryVoltage=getBatteryVoltage();lastVoltageReadNanos=nowNanos;}
-                double vc=clamp(12.0/Math.max(9.0,batteryVoltage),0.85,1.30);
-                power=turretController.update(dt,turretAngle,filteredTurretVelocity,goal,goalVel,goalAcc,AUTO_MAX_DEG_PER_SEC,AUTO_ACCEL_DEG_PER_SEC2,vc);
-                double maxStep=TURRET_POWER_SLEW_PER_SEC*dt;power=lastTurretPower+clamp(power-lastTurretPower,-maxStep,maxStep);power=clamp(power,-TURRET_MAX_POWER,TURRET_MAX_POWER);lastTurretPower=power;turret.setPower(power*TURRET_ANGLE_SIGN);
+
+            // V2 gamepad 1 X heading reset, retaining the correct Pedro
+            // field-heading offset for the selected alliance.
+            boolean headingResetPressed = gamepad1.x;
+
+            if (headingResetPressed && !previousX) {
+                pinpoint.setHeading(0.0, AngleUnit.DEGREES);
+
+                pedroHeadingOffsetDeg = getAllianceStartHeadingDeg();
+
+                motionInitialized = false;
+                bearingFilter.reset();
+                fieldCorrectionHeadingDeg = 0.0;
             }
-            if(nowNanos-lastTelemetryNanos>=80_000_000L){
-                lastTelemetryNanos=nowNanos;reportTelemetry(status,visionValid,turretAngle,filteredTurretVelocity,goal,power,filteredBearing,predicted);
-                double h=robotHeading,hr=Math.toRadians(h),dy=-gamepad1.right_stick_y,dx=gamepad1.right_stick_x;
-                double rx=dx*Math.cos(hr)+dy*Math.sin(hr),ry=-dx*Math.sin(hr)+dy*Math.cos(hr);
-                reportV2Telemetry(h,rx,ry,turretAngle,filteredTurretVelocity,goal,power,status);
+
+            previousX = headingResetPressed;
+
+            pinpoint.update();
+
+            updateRobotPoseAndMotion(dt, true);
+            updateLimelightLocalization(nowSec);
+            applyFieldCorrectionToPose();
+
+            double turretAngle = readTurretAngleDeg();
+            double rawTurretVelocity = readTurretVelocityDegPerSec();
+
+            double turretVelocityAlpha = dt / (0.018 + dt);
+
+            filteredTurretVelocity += turretVelocityAlpha
+                    * (rawTurretVelocity - filteredTurretVelocity);
+
+            recordHistory(
+                    nowSec,
+                    odometryX,
+                    odometryY,
+                    odometryHeading,
+                    robotHeading,
+                    turretAngle
+            );
+
+            // V2 field-centric drive uses the Pedro field heading derived
+            // from Pinpoint and the alliance-specific heading offset.
+            driveFieldCentric();
+
+            // Advanced aim pipeline: fresh AprilTag cluster bearing first,
+            // then predictive Pinpoint coordinate aiming as fallback.
+            double visionFieldBearing = updateClusterFieldBearing(nowSec);
+            boolean visionValid = !Double.isNaN(visionFieldBearing);
+
+            PredictedAim predicted = predictCoordinateAim();
+
+            double selectedFieldBearing = visionValid
+                    ? visionFieldBearing
+                    : predicted.fieldBearingDeg;
+
+            if (!bearingFilter.isInitialized()) {
+                bearingFilter.reset(selectedFieldBearing);
+            } else {
+                double measurementNoise = visionValid
+                        ? (tagsVisible == 4
+                            ? BEARING_MEASUREMENT_NOISE_FULL
+                            : BEARING_MEASUREMENT_NOISE_PARTIAL)
+                        : BEARING_MEASUREMENT_NOISE_COORD;
+
+                bearingFilter.update(
+                        selectedFieldBearing,
+                        dt,
+                        measurementNoise
+                );
+            }
+
+            double filteredFieldBearing = bearingFilter.getAngle();
+
+            double desiredRelativeAngle = nearestEquivalent(
+                    filteredFieldBearing - predicted.futureHeadingDeg,
+                    turretAngle
+            );
+
+            double targetRelativeVelocity = visionValid
+                    ? -predicted.futureOmegaDegPerSec
+                    : predicted.relativeVelocityDegPerSec;
+
+            double targetRelativeAcceleration = visionValid
+                    ? -predicted.futureAlphaDegPerSec2
+                    : predicted.relativeAccelerationDegPerSec2;
+
+            // V2 gamepad 2 Y toggles auto aim after alliance confirmation.
+            boolean autoAimTogglePressed = gamepad2.y;
+
+            if (autoAimTogglePressed && !previousY) {
+                lockEnabled = !lockEnabled;
+
+                holdGoalDeg = lockEnabled
+                        ? desiredRelativeAngle
+                        : turretAngle;
+
+                turretController.reset(
+                        turretAngle,
+                        filteredTurretVelocity
+                );
+
+                lastTurretPower = 0.0;
+            }
+
+            previousY = autoAimTogglePressed;
+
+            turretInput = gamepad2.left_stick_x;
+
+            String turretStatus;
+            double requestedGoal;
+            double requestedGoalVelocity = 0.0;
+            double requestedGoalAcceleration = 0.0;
+            double turretPower;
+
+            if (!lockEnabled && Math.abs(turretInput) > TURRET_DEADZONE) {
+                // Preserve V2's direct manual turret-stick response.
+                turretManualPower = -turretInput * TURRET_POWER;
+                turret.setPower(turretManualPower);
+
+                wasManual = true;
+                holdGoalDeg = turretAngle;
+                requestedGoal = holdGoalDeg;
+                turretPower = turretManualPower;
+                turretStatus = "V2 MANUAL";
+
+                lastTurretPower = 0.0;
+            } else {
+                turretManualPower = 0.0;
+
+                if (wasManual) {
+                    // Capture the manual release position, then hold it with
+                    // the advanced profiled controller.
+                    holdGoalDeg = turretAngle;
+
+                    turretController.reset(
+                            turretAngle,
+                            filteredTurretVelocity
+                    );
+
+                    lastTurretPower = 0.0;
+                    wasManual = false;
+                }
+
+                if (lockEnabled) {
+                    holdGoalDeg = desiredRelativeAngle;
+                    requestedGoalVelocity = targetRelativeVelocity;
+                    requestedGoalAcceleration = targetRelativeAcceleration;
+
+                    turretStatus = visionValid
+                            ? "PREDICTIVE VISION TRACKING"
+                            : "PREDICTIVE COORDINATE FALLBACK";
+                } else {
+                    turretStatus = "POSITION HOLD";
+                }
+
+                requestedGoal = holdGoalDeg;
+
+                if (ENABLE_SOFT_LIMITS) {
+                    requestedGoal = clamp(
+                            requestedGoal,
+                            TURRET_MIN_DEG,
+                            TURRET_MAX_DEG
+                    );
+
+                    holdGoalDeg = clamp(
+                            holdGoalDeg,
+                            TURRET_MIN_DEG,
+                            TURRET_MAX_DEG
+                    );
+                }
+
+                if (nowNanos - lastVoltageReadNanos >= 500_000_000L) {
+                    batteryVoltage = getBatteryVoltage();
+                    lastVoltageReadNanos = nowNanos;
+                }
+
+                double voltageCompensation = clamp(
+                        12.0 / Math.max(9.0, batteryVoltage),
+                        0.85,
+                        1.30
+                );
+
+                turretPower = turretController.update(
+                        dt,
+                        turretAngle,
+                        filteredTurretVelocity,
+                        requestedGoal,
+                        requestedGoalVelocity,
+                        requestedGoalAcceleration,
+                        AUTO_MAX_DEG_PER_SEC,
+                        AUTO_ACCEL_DEG_PER_SEC2,
+                        voltageCompensation
+                );
+
+                double maxPowerStep = TURRET_POWER_SLEW_PER_SEC * dt;
+
+                turretPower = lastTurretPower + clamp(
+                        turretPower - lastTurretPower,
+                        -maxPowerStep,
+                        maxPowerStep
+                );
+
+                turretPower = clamp(
+                        turretPower,
+                        -TURRET_MAX_POWER,
+                        TURRET_MAX_POWER
+                );
+
+                lastTurretPower = turretPower;
+                turret.setPower(turretPower * TURRET_ANGLE_SIGN);
+            }
+
+            if (nowNanos - lastTelemetryNanos >= 80_000_000L) {
+                lastTelemetryNanos = nowNanos;
+
+                reportTelemetry(
+                        turretStatus,
+                        visionValid,
+                        turretAngle,
+                        filteredTurretVelocity,
+                        requestedGoal,
+                        turretPower,
+                        filteredFieldBearing,
+                        predicted
+                );
+
+                double heading = robotHeading;
+                double headingRadians = Math.toRadians(heading);
+
+                double driveY = -gamepad1.right_stick_y;
+                double driveX = gamepad1.right_stick_x;
+
+                double rotX = driveX * Math.cos(headingRadians)
+                        + driveY * Math.sin(headingRadians);
+
+                double rotY = -driveX * Math.sin(headingRadians)
+                        + driveY * Math.cos(headingRadians);
+
+                reportV2Telemetry(
+                        heading,
+                        rotX,
+                        rotY,
+                        turretAngle,
+                        filteredTurretVelocity,
+                        requestedGoal,
+                        turretPower,
+                        turretStatus
+                );
             }
         }
+
         stopAll();
     }
 
     // ---------------------------------------------------------------------
-    // INITIALIZATION    // ---------------------------------------------------------------------
+        // INITIALIZATION    // ---------------------------------------------------------------------
     // INITIALIZATION
     // ---------------------------------------------------------------------
     private void mapHardware() {
