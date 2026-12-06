@@ -545,7 +545,10 @@ public class V3TeleOp extends LinearOpMode {
     }
 
     private void driveFieldCentric() {
-        double headingRadians = Math.toRadians(robotHeading);
+        // Preserve V2TeleOp's field-centric reference: raw Pinpoint heading.
+        // The Pedro heading offset is used separately by predictive auto aim.
+        double pinpointHeading = pinpoint.getHeading(AngleUnit.DEGREES);
+        double headingRadians = Math.toRadians(pinpointHeading);
 
         double y = -gamepad1.right_stick_y;
         double x = gamepad1.right_stick_x;
@@ -1124,7 +1127,7 @@ public class V3TeleOp extends LinearOpMode {
                         predicted
                 );
 
-                double heading = robotHeading;
+                double heading = pinpoint.getHeading(AngleUnit.DEGREES);
                 double headingRadians = Math.toRadians(heading);
 
                 double driveY = -gamepad1.right_stick_y;
