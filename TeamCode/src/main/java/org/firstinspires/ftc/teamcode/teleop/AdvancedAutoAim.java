@@ -1,4 +1,3 @@
-
 package org.firstinspires.ftc.teamcode.teleop;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
@@ -57,8 +56,8 @@ public class AdvancedAutoAim extends LinearOpMode {
     private static final double FIELD_SIZE = 141.5;
     private static final double FIELD_CENTER = FIELD_SIZE / 2.0;
 
-    private static final double START_PEDRO_X = 96.0;
-    private static final double START_PEDRO_Y = 120.0;
+    private static final double START_PEDRO_X = 127.75;
+    private static final double START_PEDRO_Y = 28.75;
     private static final double START_PEDRO_HEADING_DEG = 270.0;
 
     // Blue HIVE target.
@@ -165,6 +164,7 @@ public class AdvancedAutoAim extends LinearOpMode {
     private static final double BEARING_MEASUREMENT_NOISE_FULL = 0.35;
     private static final double BEARING_MEASUREMENT_NOISE_PARTIAL = 1.25;
     private static final double BEARING_MEASUREMENT_NOISE_COORD = 0.12;
+    private static final double ROTATION_COMPENSATION_SCALE = 0.60;
 
     // ---------------------------------------------------------------------
     // LIMELIGHT CLUSTER
@@ -860,6 +860,7 @@ public class AdvancedAutoAim extends LinearOpMode {
     private PredictedAim predictCoordinateAim() {
         double t = CONTROL_LOOKAHEAD_SEC;
 
+        // Translational prediction remains unchanged.
         double futureX = robotX
                 + robotVx * t
                 + 0.5 * robotAx * t * t;
@@ -868,13 +869,20 @@ public class AdvancedAutoAim extends LinearOpMode {
                 + robotVy * t
                 + 0.5 * robotAy * t * t;
 
+        // Apply reduced compensation ONLY to robot rotation.
+        double futureAlpha = ROTATION_COMPENSATION_SCALE * robotAlpha;
+
         double futureHeading = robotHeading
-                + robotOmega * t
-                + 0.5 * robotAlpha * t * t;
+                + ROTATION_COMPENSATION_SCALE * (
+                robotOmega * t
+                        + 0.5 * robotAlpha * t * t
+        );
 
         double futureVx = robotVx + robotAx * t;
         double futureVy = robotVy + robotAy * t;
-        double futureOmega = robotOmega + robotAlpha * t;
+
+        double futureOmega = ROTATION_COMPENSATION_SCALE
+                * (robotOmega + robotAlpha * t);
 
         double dx = FIELD_TARGET_X - futureX;
         double dy = FIELD_TARGET_Y - futureY;
@@ -902,13 +910,13 @@ public class AdvancedAutoAim extends LinearOpMode {
         result.fieldBearingDeg = fieldBearingDeg;
         result.futureHeadingDeg = futureHeading;
         result.futureOmegaDegPerSec = futureOmega;
-        result.futureAlphaDegPerSec2 = robotAlpha;
+        result.futureAlphaDegPerSec2 = futureAlpha;
 
         result.relativeVelocityDegPerSec =
                 Math.toDegrees(fieldBearingRateRad) - futureOmega;
 
         result.relativeAccelerationDegPerSec2 =
-                Math.toDegrees(fieldBearingAccelRad) - robotAlpha;
+                Math.toDegrees(fieldBearingAccelRad) - futureAlpha;
 
         result.futureX = futureX;
         result.futureY = futureY;
@@ -2035,6 +2043,7 @@ public class AdvancedAutoAim extends LinearOpMode {
             }
 
             output *= voltageCompensation;
+            
 
             return clamp(
                     output,
